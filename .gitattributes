@@ -1,0 +1,7 @@
+# Store text files with Unix (LF) line endings so scripts and SQL behave the
+# same on Windows, macOS, Linux and in CI.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ttf binary
+*.otf binary

@@ -40,5 +40,14 @@ yarn-error.*
 /ios
 /android
 
-# secrets
+# secrets: every env file except the shareable template
 .env
+.env.*
+!.env.example
+*.keystore
+credentials.json
+service-account*.json
+
+# Windows
+*.lnk
+Thumbs.db

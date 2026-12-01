@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StudyStake</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f4f6fb; --surface:#ffffff; --surface-2:#eef1f9;
+    --text:#161b26; --text-dim:#5b6475; --border:#dde2ee;
+    --accent:#e08a2c; --accent-soft:#fdeedc;
+    --mint:#15855e; --mint-soft:#def6ec;
+    --coral:#d1465a; --coral-soft:#fde3e7;
+    --radius:18px;
+    color-scheme: light;
+    box-sizing:border-box;
+    padding-top:env(safe-area-inset-top,0px);
+    padding-bottom:env(safe-area-inset-bottom,0px);
+  }
+  :root:not([data-theme="light"]) { }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#11141c; --surface:#181c28; --surface-2:#1f2433;
+      --text:#eef1f8; --text-dim:#9aa2b8; --border:#2a3042;
+      --accent:#f2a93c; --accent-soft:#3a2c14;
+      --mint:#4fd9a0; --mint-soft:#133327;
+      --coral:#ff7a8a; --coral-soft:#3a1820;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#11141c; --surface:#181c28; --surface-2:#1f2433;
+    --text:#eef1f8; --text-dim:#9aa2b8; --border:#2a3042;
+    --accent:#f2a93c; --accent-soft:#3a2c14;
+    --mint:#4fd9a0; --mint-soft:#133327;
+    --coral:#ff7a8a; --coral-soft:#3a1820;
+    color-scheme: dark;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  html{scroll-padding-top:env(safe-area-inset-top,0px);}
+  h1,h2,h3,.disp{font-family:'Fredoka',system-ui,sans-serif;}
+  #app{max-width:480px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;position:relative;}
+
+  body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:30;}
+
+  .topbar{
+    position:sticky; top:env(safe-area-inset-top,0px); z-index:20;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 18px; background:var(--bg);
+    border-bottom:1px solid var(--border);
+  }
+  .pill{
+    display:flex; align-items:center; gap:6px;
+    background:var(--surface-2); border-radius:999px; padding:7px 12px;
+    font-weight:600; font-size:14px;
+  }
+  .coin{color:var(--accent);}
+  .strikes{display:flex; gap:4px;}
+  .strike-dot{width:9px;height:9px;border-radius:50%;background:var(--border);}
+  .strike-dot.on{background:var(--coral);}
+
+  .screen{display:none; flex:1; flex-direction:column; padding:20px 18px 32px;}
+  .screen.active{display:flex;}
+
+  .hero-card{
+    background:linear-gradient(155deg, var(--accent-soft), var(--surface));
+    border:1px solid var(--border); border-radius:24px; padding:24px 20px;
+    margin-bottom:18px;
+  }
+  .hero-card .label{color:var(--text-dim); font-size:13px; font-weight:600; margin:0 0 4px;}
+  .hero-card .big{font-family:'Fredoka'; font-size:38px; font-weight:600; margin:0;}
+
+  .btn{
+    border:none; border-radius:14px; padding:15px 18px; font-size:16px; font-weight:600;
+    font-family:'Inter'; cursor:pointer; width:100%; text-align:center;
+    transition:transform .08s ease;
+  }
+  .btn:active{transform:scale(0.98);}
+  .btn-primary{background:var(--accent); color:#1b1206;}
+  .btn-ghost{background:var(--surface-2); color:var(--text);}
+  .btn-mint{background:var(--mint); color:#fff;}
+  .btn-coral{background:var(--coral); color:#fff;}
+  .btn-row{display:flex; gap:10px;}
+  .stack{display:flex; flex-direction:column; gap:12px;}
+
+  .card{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px;}
+  .section-title{font-size:13px; font-weight:700; color:var(--text-dim); margin:22px 0 10px; text-transform:none;}
+
+  .chip-row{display:flex; flex-wrap:wrap; gap:8px;}
+  .chip{
+    background:var(--surface-2); border:2px solid transparent; border-radius:12px;
+    padding:10px 14px; font-weight:600; font-size:14px; cursor:pointer; color:var(--text);
+  }
+  .chip.sel{border-color:var(--accent); background:var(--accent-soft);}
+
+  .stage{
+    position:relative; border-radius:24px; overflow:hidden; aspect-ratio:1/1;
+    display:flex; align-items:center; justify-content:center;
+    margin-bottom:18px; border:1px solid var(--border);
+  }
+  .timer-wrap{position:absolute; top:16px; left:0; right:0; display:flex; justify-content:center;}
+  .timer{
+    background:rgba(0,0,0,0.35); color:#fff; font-family:'Fredoka'; font-size:22px;
+    padding:8px 18px; border-radius:999px; backdrop-filter:blur(4px);
+  }
+  .bar-wrap{position:absolute; bottom:0; left:0; right:0; height:6px; background:rgba(255,255,255,0.25);}
+  .bar-fill{height:100%; background:var(--accent); width:0%; transition:width 1s linear;}
+
+  .buddy{width:46%; position:relative; animation:bob 2.4s ease-in-out infinite;}
+  @keyframes bob{0%,100%{transform:translateY(0);}50%{transform:translateY(-6px);}}
+  .buddy svg{width:100%; display:block;}
+
+  .checkin-overlay{
+    position:absolute; inset:0; background:rgba(10,12,18,0.72); display:none;
+    align-items:center; justify-content:center; flex-direction:column; gap:14px; z-index:5;
+    text-align:center; padding:20px; color:#fff;
+  }
+  .checkin-overlay.show{display:flex;}
+  .checkin-ring{width:64px;height:64px;}
+
+  .result-badge{
+    width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:32px; margin:0 auto 14px;
+  }
+
+  .shop-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+  .shop-item{
+    background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:12px;
+    display:flex; flex-direction:column; gap:8px; align-items:center; text-align:center;
+  }
+  .swatch{width:52px;height:52px;border-radius:14px;}
+  .shop-item .name{font-weight:600; font-size:14px;}
+  .shop-item .price{font-size:13px; color:var(--text-dim);}
+  .tiny-btn{font-size:13px; padding:8px 10px; border-radius:10px; border:none; font-weight:600; cursor:pointer; width:100%;}
+
+  .tabs{display:flex; gap:8px; margin-bottom:14px;}
+  .tab-btn{flex:1; padding:10px; border-radius:12px; border:none; background:var(--surface-2); font-weight:600; cursor:pointer; color:var(--text-dim);}
+  .tab-btn.on{background:var(--accent); color:#1b1206;}
+
+  .banner{background:var(--mint-soft); color:var(--mint); border-radius:14px; padding:12px 14px; font-size:14px; font-weight:600; margin-bottom:14px;}
+  .banner.warn{background:var(--coral-soft); color:var(--coral);}
+  .boot-loading{position:fixed; inset:0; background:var(--bg); display:flex; align-items:center; justify-content:center;
+    z-index:50; color:var(--text-dim); font-weight:600; font-family:'Inter'; transition:opacity .25s ease;}
+  .boot-loading.hide{opacity:0; pointer-events:none;}
+
+  footer.note{color:var(--text-dim); font-size:12px; text-align:center; padding:14px 18px 6px;}
+  .switch-row{display:flex; align-items:center; justify-content:space-between; padding:12px 0;}
+  .switch{position:relative; width:44px; height:26px; background:var(--surface-2); border-radius:999px; cursor:pointer; border:1px solid var(--border);}
+  .switch .knob{position:absolute; top:2px; left:2px; width:20px; height:20px; border-radius:50%; background:var(--text-dim); transition:.15s;}
+  .switch.on{background:var(--accent-soft);}
+  .switch.on .knob{left:20px; background:var(--accent);}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="topbar">
+    <div class="pill"><span class="coin">●</span><span id="bal-pill">0</span></div>
+    <div style="font-family:'Fredoka';font-weight:600;">StudyStake</div>
+    <div class="strikes" id="strike-pill"></div>
+  </div>
+
+  <!-- HOME -->
+  <div class="screen active" id="screen-home">
+    <div class="banner" id="sync-banner" style="display:none;"></div>
+    <div class="hero-card">
+      <p class="label">Your balance</p>
+      <p class="big"><span class="coin">●</span> <span id="home-bal">0</span></p>
+    </div>
+    <div class="stack">
+      <button class="btn btn-primary" id="btn-start">Start a study session</button>
+      <button class="btn btn-ghost" id="btn-shop">Shop — outfits & rooms</button>
+    </div>
+    <p class="section-title">How it works</p>
+    <div class="card stack" style="gap:8px;">
+      <div>🎯 Stake coins on finishing a focused session, phone-down, start to end.</div>
+      <div>✅ Finish clean → get your stake back plus a share of what others forfeited.</div>
+      <div>🚪 Leave early → you forfeit your stake, split among everyone who finished.</div>
+      <div>🚩 Flagged for cheating → full refund, no winnings, and a strike. 3 strikes pauses staked sessions.</div>
+    </div>
+    <p class="section-title">Recent sessions</p>
+    <div class="stack" id="history-list"></div>
+  </div>
+
+  <!-- SETUP -->
+  <div class="screen" id="screen-setup">
+    <h2 style="margin:0 0 4px;">Set up your session</h2>
+    <p style="color:var(--text-dim); margin:0 0 18px;">Pick a length and a stake. Both lock in once you start.</p>
+
+    <p class="section-title">Length</p>
+    <div class="chip-row" id="dur-chips"></div>
+
+    <p class="section-title">Stake</p>
+    <div class="chip-row" id="stake-chips"></div>
+
+    <p class="section-title">Room</p>
+    <div class="chip-row" id="room-chips"></div>
+
+    <div class="switch-row">
+      <div>
+        <div style="font-weight:600;">Demo speed</div>
+        <div style="color:var(--text-dim); font-size:13px;">Runs 10× faster so you can test the flow now</div>
+      </div>
+      <div class="switch on" id="demo-switch"><div class="knob"></div></div>
+    </div>
+
+    <div class="card" id="setup-summary" style="margin:14px 0;"></div>
+
+    <div class="btn-row">
+      <button class="btn btn-ghost" id="btn-setup-back">Back</button>
+      <button class="btn btn-primary" id="btn-setup-go">Lock in & start</button>
+    </div>
+  </div>
+
+  <!-- SESSION -->
+  <div class="screen" id="screen-session">
+    <div class="stage" id="stage">
+      <div class="timer-wrap"><div class="timer" id="timer-text">25:00</div></div>
+      <div class="buddy" id="buddy"></div>
+      <div class="bar-wrap"><div class="bar-fill" id="bar-fill"></div></div>
+      <div class="checkin-overlay" id="checkin-overlay">
+        <div style="font-size:15px; font-weight:600;">Still here? Tap in <span id="checkin-count">6</span>s</div>
+        <button class="btn btn-primary" style="width:auto; padding:14px 28px;" id="btn-checkin">I'm here ✓</button>
+      </div>
+    </div>
+    <div style="text-align:center; color:var(--text-dim); font-size:13px; margin-bottom:14px;">
+      Staked <span class="coin">●</span><b id="session-stake-label">0</b> · stay in the app the whole time
+    </div>
+    <button class="btn btn-coral" id="btn-quit">Leave early (forfeit stake)</button>
+  </div>
+
+  <!-- RESULT -->
+  <div class="screen" id="screen-result">
+    <div id="result-body" style="text-align:center;"></div>
+    <div class="stack" style="margin-top:18px;">
+      <button class="btn btn-primary" id="btn-result-home">Back to home</button>
+    </div>
+  </div>
+
+  <!-- SHOP -->
+  <div class="screen" id="screen-shop">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
+      <h2 style="margin:0;">Shop</h2>
+      <button class="btn btn-ghost" style="width:auto; padding:9px 14px;" id="btn-shop-back">Done</button>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn on" data-tab="outfit">Outfits</button>
+      <button class="tab-btn" data-tab="room">Rooms</button>
+    </div>
+    <div class="shop-grid" id="shop-grid"></div>
+  </div>
+
+  <!-- BANNED -->
+  <div class="screen" id="screen-banned">
+    <div style="text-align:center; margin-top:40px;">
+      <div class="result-badge" style="background:var(--coral-soft);">🚫</div>
+      <h2>Staked sessions paused</h2>
+      <p style="color:var(--text-dim);">Three strikes means staked sessions are on hold for this account. Everything you were flagged for was fully refunded — no coins were lost.</p>
+      <button class="btn btn-ghost" id="btn-banned-home" style="margin-top:10px;">Back to home</button>
+    </div>
+  </div>
+
+  <footer class="note">Prototype — pool payouts and verification are still simulated. Real money and camera-based checks aren't included.</footer>
+</div>
+<div class="boot-loading" id="boot-loading">Loading your account…</div>
+
+<script>
+(function(){
+  "use strict";
+  var KEY = "studystake_v1";
+  var DUR_OPTS = [5,15,25,45];
+  var STAKE_OPTS = [10,25,50,100];
+  var ROOMS = [
+    {id:"library", name:"Cozy Library", price:0, color1:"#8a6a4a", color2:"#5b4330"},
+    {id:"night", name:"Night Sky", price:60, color1:"#1b2550", color2:"#0a0e24"},
+    {id:"cabin", name:"Forest Cabin", price:60, color1:"#2f4a37", color2:"#1b2d20"},
+    {id:"arcade", name:"Neon Arcade", price:120, color1:"#3a1458", color2:"#13062a"}
+  ];
+  var OUTFITS = [
+    {id:"hoodie", name:"Hoodie", price:0, color:"#e08a2c"},
+    {id:"wizard", name:"Wizard Robe", price:80, color:"#6a4fd9"},
+    {id:"astro", name:"Astronaut", price:100, color:"#d8d8e0"},
+    {id:"beanie", name:"Beanie", price:40, color:"#2f8f6b"}
+  ];
+
+  var state = defaultState();
+  function defaultState(){
+    return {balance:150, strikes:0, banned:false,
+      owned:{room:["library"], outfit:["hoodie"]},
+      equipped:{room:"library", outfit:"hoodie"},
+      history:[]};
+  }
+  function loadLocal(){
+    try{
+      var raw = localStorage.getItem(KEY);
+      if(!raw) return defaultState();
+      var p = JSON.parse(raw);
+      if(!p || typeof p.balance !== "number") return defaultState();
+      return p;
+    }catch(e){ return defaultState(); }
+  }
+
+  var persistMode = "local"; // "cloud" once a real signed-in account doc is wired up
+  var dbDoc = null;
+  var pendingSave = Promise.resolve();
+
+  function saveState(){
+    if(persistMode === "cloud" && dbDoc){
+      pendingSave = pendingSave.then(function(){ return dbDoc.set(state); }).catch(function(){});
+    } else {
+      try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+    }
+  }
+
+  async function initPersistence(){
+    try{
+      if(typeof claude === "undefined" || !claude.use) throw new Error("no runtime");
+      var userCap = await claude.use("user");
+      var dbCap = await claude.use("db");
+      if(userCap && dbCap){
+        var uid = await userCap.id();
+        if(uid){
+          dbDoc = dbCap.doc("data/users/"+uid+"/state");
+          var snap = await dbDoc.get();
+          if(snap.exists && snap.data() && typeof snap.data().balance === "number"){
+            state = snap.data();
+          } else {
+            state = defaultState();
+            await dbDoc.set(state);
+          }
+          persistMode = "cloud";
+          return;
+        }
+      }
+    }catch(e){ /* fall through to local */ }
+    persistMode = "local";
+    state = loadLocal();
+  }
+
+  function renderSyncBanner(){
+    var b = $("sync-banner");
+    if(persistMode === "cloud"){
+      b.style.display = "block"; b.className = "banner";
+      b.textContent = "Synced to your account — your balance and strikes carry across devices.";
+    } else {
+      b.style.display = "block"; b.className = "banner warn";
+      b.textContent = "Playing locally on this device only — this browser isn't signed in to sync.";
+    }
+  }
+
+  var sel = {dur:15, stake:25, room:state.equipped.room, demo:true};
+  var session = null;
+  var checkinTimer = null, checkinCountdown = null;
+
+  function $(id){return document.getElementById(id);}
+  function show(id){
+    document.querySelectorAll(".screen").forEach(function(s){s.classList.remove("active");});
+    $(id).classList.add("active");
+  }
+
+  function renderTop(){
+    $("bal-pill").textContent = state.balance;
+    $("home-bal").textContent = state.balance;
+    var sp = $("strike-pill"); sp.innerHTML = "";
+    for(var i=0;i<3;i++){
+      var d = document.createElement("div");
+      d.className = "strike-dot" + (i < state.strikes ? " on" : "");
+      sp.appendChild(d);
+    }
+  }
+
+  function buddySVG(outfitColor, bodyColor){
+    bodyColor = bodyColor || "#f0c48a";
+    return '<svg viewBox="0 0 200 200">' +
+      '<ellipse cx="100" cy="185" rx="55" ry="10" fill="rgba(0,0,0,0.18)"/>' +
+      '<rect x="60" y="95" width="80" height="75" rx="26" fill="'+outfitColor+'"/>' +
+      '<circle cx="100" cy="70" r="42" fill="'+bodyColor+'"/>' +
+      '<circle cx="84" cy="68" r="5" fill="#2a2a2a"/>' +
+      '<circle cx="116" cy="68" r="5" fill="#2a2a2a"/>' +
+      '<path d="M86 86 Q100 96 114 86" stroke="#2a2a2a" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+      '<rect x="40" y="110" width="26" height="46" rx="12" fill="'+outfitColor+'"/>' +
+      '<rect x="134" y="110" width="26" height="46" rx="12" fill="'+outfitColor+'"/>' +
+      '<rect x="70" y="150" width="60" height="18" rx="5" fill="#6b4a2e"/>' +
+      '</svg>';
+  }
+
+  function roomById(id){ for(var i=0;i<ROOMS.length;i++) if(ROOMS[i].id===id) return ROOMS[i]; return ROOMS[0]; }
+  function outfitById(id){ for(var i=0;i<OUTFITS.length;i++) if(OUTFITS[i].id===id) return OUTFITS[i]; return OUTFITS[0]; }
+
+  function renderHistory(){
+    var list = $("history-list");
+    list.innerHTML = "";
+    if(state.history.length === 0){
+      list.innerHTML = '<div class="card" style="color:var(--text-dim);">No sessions yet — your first one shows up here.</div>';
+      return;
+    }
+    state.history.slice(0,6).forEach(function(h){
+      var card = document.createElement("div");
+      card.className = "card";
+      var color = h.type==="success" ? "var(--mint)" : (h.type==="cheat" ? "var(--accent)" : "var(--coral)");
+      var label = h.type==="success" ? "Completed" : (h.type==="cheat" ? "Flagged — refunded" : "Forfeited");
+      card.innerHTML = '<div style="display:flex; justify-content:space-between; align-items:center;">' +
+        '<div><div style="font-weight:600;">'+h.dur+' min · '+roomById(h.room).name+'</div>' +
+        '<div style="color:var(--text-dim); font-size:13px;">'+label+'</div></div>' +
+        '<div style="font-weight:700; color:'+color+';">'+(h.delta>=0?'+':'')+h.delta+'</div></div>';
+      list.appendChild(card);
+    });
+  }
+
+  // ---- Setup screen ----
+  function renderSetup(){
+    var dc = $("dur-chips"); dc.innerHTML = "";
+    DUR_OPTS.forEach(function(d){
+      var c = document.createElement("div");
+      c.className = "chip" + (sel.dur===d ? " sel" : "");
+      c.textContent = d + " min";
+      c.onclick = function(){ sel.dur = d; renderSetup(); };
+      dc.appendChild(c);
+    });
+    var sc = $("stake-chips"); sc.innerHTML = "";
+    STAKE_OPTS.forEach(function(s){
+      var c = document.createElement("div");
+      c.className = "chip" + (sel.stake===s ? " sel" : "");
+      c.innerHTML = '● ' + s;
+      c.onclick = function(){ sel.stake = s; renderSetup(); };
+      sc.appendChild(c);
+    });
+    var rc = $("room-chips"); rc.innerHTML = "";
+    state.owned.room.forEach(function(rid){
+      var r = roomById(rid);
+      var c = document.createElement("div");
+      c.className = "chip" + (sel.room===rid ? " sel" : "");
+      c.textContent = r.name;
+      c.onclick = function(){ sel.room = rid; renderSetup(); };
+      rc.appendChild(c);
+    });
+    $("setup-summary").innerHTML =
+      'If you finish: stake back + a share of what others forfeit.<br>' +
+      'If you leave early: you forfeit <b>●'+sel.stake+'</b>, split among everyone who finishes.<br>' +
+      'If you\'re flagged: full refund of <b>●'+sel.stake+'</b> + 1 strike.';
+  }
+  $("demo-switch").onclick = function(){
+    sel.demo = !sel.demo;
+    this.classList.toggle("on", sel.demo);
+  };
+  $("btn-start").onclick = function(){
+    if(state.banned){ show("screen-banned"); return; }
+    if(state.balance < STAKE_OPTS[0]){ alert("Not enough coins to stake. Visit the shop's earlier sessions or lower your stake next time."); }
+    renderSetup(); show("screen-setup");
+  };
+  $("btn-setup-back").onclick = function(){ show("screen-home"); };
+  $("btn-setup-go").onclick = function(){
+    if(sel.stake > state.balance){ alert("That stake is more than your balance."); return; }
+    startSession();
+  };
+
+  // ---- Session ----
+  function startSession(){
+    state.balance -= sel.stake; saveState(); renderTop();
+    var realSeconds = sel.dur * 60;
+    var totalSeconds = sel.demo ? Math.max(20, Math.round(realSeconds/10)) : realSeconds;
+    session = {
+      dur: sel.dur, stake: sel.stake, room: sel.room,
+      total: totalSeconds, remaining: totalSeconds,
+      cheated:false, ended:false
+    };
+    var room = roomById(sel.room);
+    $("stage").style.background = "linear-gradient(160deg,"+room.color1+","+room.color2+")";
+    var outfit = outfitById(state.equipped.outfit);
+    $("buddy").innerHTML = buddySVG(outfit.color);
+    $("session-stake-label").textContent = sel.stake;
+    $("bar-fill").style.width = "0%";
+    updateTimerText();
+    show("screen-session");
+
+    session.tick = setInterval(function(){
+      if(session.ended) return;
+      session.remaining--;
+      updateTimerText();
+      $("bar-fill").style.width = Math.round(100*(session.total-session.remaining)/session.total)+"%";
+      if(session.remaining <= 0){
+        finishSession("success");
+      }
+    },1000);
+
+    scheduleCheckin();
+    document.addEventListener("visibilitychange", onVisChange);
+  }
+
+  function updateTimerText(){
+    var m = Math.floor(session.remaining/60), s = session.remaining%60;
+    $("timer-text").textContent = (m<10?"0":"")+m+":"+(s<10?"0":"")+s;
+  }
+
+  function scheduleCheckin(){
+    if(!session || session.ended) return;
+    var minGap = sel.demo ? 7 : 90, maxGap = sel.demo ? 14 : 220;
+    var delay = (minGap + Math.random()*(maxGap-minGap)) * 1000;
+    checkinTimer = setTimeout(function(){
+      if(!session || session.ended) return;
+      openCheckin();
+    }, delay);
+  }
+
+  function openCheckin(){
+    var secs = 6;
+    $("checkin-count").textContent = secs;
+    $("checkin-overlay").classList.add("show");
+    checkinCountdown = setInterval(function(){
+      secs--;
+      $("checkin-count").textContent = secs;
+      if(secs <= 0){
+        clearInterval(checkinCountdown);
+        $("checkin-overlay").classList.remove("show");
+        flagCheat();
+      }
+    },1000);
+  }
+  $("btn-checkin").onclick = function(){
+    clearInterval(checkinCountdown);
+    $("checkin-overlay").classList.remove("show");
+    scheduleCheckin();
+  };
+
+  var hiddenAt = null;
+  function onVisChange(){
+    if(!session || session.ended) return;
+    if(document.hidden){
+      hiddenAt = Date.now();
+    } else if(hiddenAt){
+      var away = Date.now() - hiddenAt;
+      hiddenAt = null;
+      if(away > 1500){ flagCheat(); }
+    }
+  }
+
+  function flagCheat(){
+    if(!session || session.ended) return;
+    session.cheated = true;
+    finishSession("cheat");
+  }
+
+  $("btn-quit").onclick = function(){
+    if(!session || session.ended) return;
+    finishSession("forfeit");
+  };
+
+  function finishSession(type){
+    if(!session || session.ended) return;
+    session.ended = true;
+    clearInterval(session.tick);
+    clearTimeout(checkinTimer);
+    clearInterval(checkinCountdown);
+    document.removeEventListener("visibilitychange", onVisChange);
+    $("checkin-overlay").classList.remove("show");
+
+    var delta = 0, html = "";
+    if(type === "success"){
+      var others = 6 + Math.floor(Math.random()*9);
+      var failFrac = 0.2 + Math.random()*0.25;
+      var failedCount = Math.round(others*failFrac);
+      var completedCount = others - failedCount + 1;
+      var forfeited = failedCount * sel.stake;
+      var houseCut = Math.round(forfeited*0.1);
+      var toSplit = forfeited - houseCut;
+      var share = Math.floor(toSplit/completedCount);
+      var payout = sel.stake + share;
+      delta = payout - sel.stake;
+      state.balance += payout;
+      html = '<div class="result-badge" style="background:var(--mint-soft);">✅</div>' +
+        '<h2 style="margin:4px 0;">Session complete</h2>' +
+        '<p style="color:var(--text-dim);">You stayed focused the whole way.</p>' +
+        '<div class="card" style="text-align:left; margin-top:14px;">' +
+        '<div style="display:flex; justify-content:space-between;"><span>Stake returned</span><b>●'+sel.stake+'</b></div>' +
+        '<div style="display:flex; justify-content:space-between;"><span>'+completedCount+' people finished, '+failedCount+' forfeited</span><b>●'+share+' share</b></div>' +
+        '<div style="display:flex; justify-content:space-between; color:var(--text-dim); font-size:13px;"><span>House fee (10% of forfeits)</span><span>−●'+houseCut+'</span></div>' +
+        '<hr style="border:none;border-top:1px solid var(--border); margin:10px 0;">' +
+        '<div style="display:flex; justify-content:space-between; font-weight:700;"><span>Total back</span><span>●'+payout+'</span></div>' +
+        '</div>';
+    } else if(type === "forfeit"){
+      delta = -sel.stake;
+      html = '<div class="result-badge" style="background:var(--coral-soft);">🚪</div>' +
+        '<h2 style="margin:4px 0;">Left early</h2>' +
+        '<p style="color:var(--text-dim);">Your stake of ●'+sel.stake+' was forfeited and split among everyone who finished their session.</p>';
+    } else {
+      delta = 0;
+      state.balance += sel.stake;
+      state.strikes += 1;
+      html = '<div class="result-badge" style="background:var(--accent-soft);">🚩</div>' +
+        '<h2 style="margin:4px 0;">Flagged for leaving the app</h2>' +
+        '<p style="color:var(--text-dim);">Your stake of ●'+sel.stake+' was fully refunded. No winnings this time, and a strike was added ('+state.strikes+'/3).</p>';
+      if(state.strikes >= 3){ state.banned = true; }
+    }
+
+    state.history.unshift({type:type, dur:sel.dur, stake:sel.stake, room:sel.room, delta:delta});
+    state.history = state.history.slice(0,20);
+    saveState(); renderTop();
+
+    $("result-body").innerHTML = html;
+    show("screen-result");
+    session = null;
+  }
+
+  $("btn-result-home").onclick = function(){
+    renderHistory(); renderTop();
+    if(state.banned){ show("screen-banned"); } else { show("screen-home"); }
+  };
+  $("btn-banned-home").onclick = function(){ renderHistory(); renderTop(); show("screen-home"); };
+
+  // ---- Shop ----
+  var shopTab = "outfit";
+  document.querySelectorAll(".tab-btn").forEach(function(btn){
+    btn.onclick = function(){
+      document.querySelectorAll(".tab-btn").forEach(function(b){b.classList.remove("on");});
+      btn.classList.add("on");
+      shopTab = btn.getAttribute("data-tab");
+      renderShop();
+    };
+  });
+  function renderShop(){
+    var grid = $("shop-grid"); grid.innerHTML = "";
+    var items = shopTab === "outfit" ? OUTFITS : ROOMS;
+    items.forEach(function(it){
+      var owned = state.owned[shopTab].indexOf(it.id) > -1;
+      var equipped = state.equipped[shopTab] === it.id;
+      var el = document.createElement("div");
+      el.className = "shop-item";
+      var swatchBg = shopTab === "outfit" ? it.color : ("linear-gradient(160deg,"+it.color1+","+it.color2+")");
+      el.innerHTML = '<div class="swatch" style="background:'+swatchBg+'"></div>' +
+        '<div class="name">'+it.name+'</div>' +
+        '<div class="price">'+(it.price===0 ? "Free" : "●"+it.price)+'</div>';
+      var btn = document.createElement("button");
+      btn.className = "tiny-btn";
+      if(equipped){
+        btn.textContent = "Equipped"; btn.style.background = "var(--mint-soft)"; btn.style.color="var(--mint)";
+        btn.disabled = true;
+      } else if(owned){
+        btn.textContent = "Equip"; btn.style.background = "var(--surface-2)"; btn.style.color="var(--text)";
+        btn.onclick = function(){ state.equipped[shopTab] = it.id; saveState(); renderShop(); };
+      } else {
+        btn.textContent = "Buy"; btn.style.background = "var(--accent)"; btn.style.color="#1b1206";
+        btn.onclick = function(){
+          if(state.balance < it.price){ alert("Not enough coins yet — finish a session to earn more."); return; }
+          state.balance -= it.price;
+          state.owned[shopTab].push(it.id);
+          state.equipped[shopTab] = it.id;
+          saveState(); renderTop(); renderShop();
+        };
+      }
+      el.appendChild(btn);
+      grid.appendChild(el);
+    });
+  }
+  $("btn-shop").onclick = function(){ renderShop(); show("screen-shop"); };
+  $("btn-shop-back").onclick = function(){ renderTop(); show("screen-home"); };
+
+  // init
+  initPersistence().then(function(){
+    sel.room = state.equipped.room;
+    renderTop(); renderHistory(); renderSyncBanner();
+    var veil = $("boot-loading");
+    veil.classList.add("hide");
+    setTimeout(function(){ veil.style.display = "none"; }, 300);
+    if(state.banned) show("screen-banned");
+  });
+})();
+</script>
+</body>
+</html>
