@@ -1,64 +1,53 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
 
-import { Button, Header, Screen, Tabs, colors } from '@/components/ui';
-import { ownedKey, useAccount } from '@/lib/account';
-import { outfitColor, roomGradient } from '@/lib/cosmetics';
-import { errorMessage } from '@/lib/errors';
-import { supabase } from '@/lib/supabase';
-import type { CatalogItem, ItemType } from '@/lib/types';
-
-const TABS: ItemType[] = ['outfit', 'room'];
+import { Button, H2, Screen, colors } from '@/components/ui';
+import { OUTFITS, ROOMS, roomGradient, useGame, type ItemType, type Outfit, type Room } from '@/lib/game';
 
 export default function Shop() {
-  const { catalog, owned, equipped, wallet, refresh } = useAccount();
+  const { state, buy, equip } = useGame();
   const [tab, setTab] = useState<ItemType>('outfit');
-  const [busy, setBusy] = useState<string | null>(null);
-
-  async function equip(item: CatalogItem) {
-    const { error } = await supabase.rpc('equip_cosmetic', { p_item_type: item.item_type, p_item_id: item.item_id });
-    if (error) Alert.alert('Could not equip', errorMessage(error));
-  }
-
-  async function buy(item: CatalogItem) {
-    if ((wallet?.balance ?? 0) < item.price) {
-      Alert.alert('Not enough coins yet', 'Finish a session to earn more.');
-      return;
-    }
-    const { error } = await supabase.rpc('purchase_cosmetic', { p_item_type: item.item_type, p_item_id: item.item_id });
-    if (error) {
-      Alert.alert('Could not buy', errorMessage(error));
-      return;
-    }
-    await equip(item); // like the prototype: a new purchase is put on straight away
-  }
-
-  async function run(item: CatalogItem, fn: (i: CatalogItem) => Promise<void>) {
-    setBusy(ownedKey(item.item_type, item.item_id));
-    await fn(item);
-    await refresh();
-    setBusy(null);
-  }
-
-  const items = catalog.filter((c) => c.item_type === tab);
+  const items: (Outfit | Room)[] = tab === 'outfit' ? OUTFITS : ROOMS;
 
   return (
     <Screen>
-      <Header title="Shop" onBack={() => router.back()} />
-      <Tabs options={TABS} value={tab} onChange={setTab} label={(t) => (t === 'outfit' ? 'Outfits' : 'Rooms')} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+        <H2>Shop</H2>
+        <Button title="Done" variant="ghost" onPress={() => router.back()} style={{ width: undefined, paddingVertical: 9, paddingHorizontal: 14 }} />
+      </View>
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+        {(['outfit', 'room'] as const).map((t) => {
+          const on = tab === t;
+          return (
+            <Pressable
+              key={t}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              onPress={() => setTab(t)}
+              style={{ flex: 1, padding: 10, borderRadius: 12, alignItems: 'center', backgroundColor: on ? colors.accent : colors.surface2 }}>
+              <Text style={{ fontWeight: '600', color: on ? colors.onAccent : colors.dim }}>{t === 'outfit' ? 'Outfits' : 'Rooms'}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 }}>
         {items.map((it) => {
-          const key = ownedKey(it.item_type, it.item_id);
-          const isOwned = owned.has(key);
-          const isEquipped = tab === 'room' ? equipped?.room_id === it.item_id : equipped?.outfit_id === it.item_id;
+          const owned = state.owned[tab].includes(it.id);
+          const equipped = state.equipped[tab] === it.id;
+          const swatch = 'color' in it ? { backgroundColor: it.color } : { backgroundImage: roomGradient(it) };
+          let btn = { label: 'Buy', bg: colors.accent, fg: colors.onAccent, onPress: () => {
+            if (!buy(tab, it.id)) Alert.alert('', 'Not enough coins yet — finish a session to earn more.');
+          } };
+          if (equipped) btn = { label: 'Equipped', bg: colors.mintSoft, fg: colors.mint, onPress: () => {} };
+          else if (owned) btn = { label: 'Equip', bg: colors.surface2, fg: colors.text, onPress: () => equip(tab, it.id) };
           return (
             <View
-              key={key}
+              key={it.id}
               style={{
-                width: '48%',
-                flexGrow: 1,
+                width: '48.5%',
                 backgroundColor: colors.surface,
                 borderWidth: 1,
                 borderColor: colors.border,
@@ -67,27 +56,16 @@ export default function Shop() {
                 gap: 8,
                 alignItems: 'center',
               }}>
-              <View
-                style={{
-                  width: 52,
-                  height: 52,
-                  borderRadius: 14,
-                  ...(tab === 'outfit'
-                    ? { backgroundColor: outfitColor(it.item_id) }
-                    : { backgroundImage: roomGradient(it.item_id) }),
-                }}
-              />
+              <View style={[{ width: 52, height: 52, borderRadius: 14 }, swatch]} />
               <Text style={{ fontWeight: '600', fontSize: 14, color: colors.text }}>{it.name}</Text>
               <Text style={{ fontSize: 13, color: colors.dim }}>{it.price === 0 ? 'Free' : `●${it.price}`}</Text>
-              {isEquipped ? (
-                <View style={{ backgroundColor: colors.mintSoft, borderRadius: 10, paddingVertical: 8, width: '100%', alignItems: 'center' }}>
-                  <Text style={{ color: colors.mint, fontWeight: '600', fontSize: 13 }}>Equipped</Text>
-                </View>
-              ) : isOwned ? (
-                <Button title="Equip" variant="ghost" small loading={busy === key} onPress={() => run(it, equip)} style={{ width: '100%' }} />
-              ) : (
-                <Button title="Buy" small loading={busy === key} onPress={() => run(it, buy)} style={{ width: '100%' }} />
-              )}
+              <Pressable
+                accessibilityRole="button"
+                disabled={equipped}
+                onPress={btn.onPress}
+                style={{ width: '100%', paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, alignItems: 'center', backgroundColor: btn.bg }}>
+                <Text style={{ fontSize: 13, fontWeight: '600', color: btn.fg }}>{btn.label}</Text>
+              </Pressable>
             </View>
           );
         })}

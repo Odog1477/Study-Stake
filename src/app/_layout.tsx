@@ -1,36 +1,29 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { colors } from '@/components/ui';
-import { AccountProvider } from '@/lib/account';
-import { AuthProvider, useAuth } from '@/lib/auth';
+import { GameProvider, useGame } from '@/lib/game';
 
-function RootNavigator() {
-  const { session, loading } = useAuth();
-  if (loading) {
+function Root() {
+  const { ready } = useGame();
+  if (!ready) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
-        <ActivityIndicator color={colors.accent} />
+      <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ color: colors.dim, fontWeight: '600' }}>Loading your account…</Text>
       </View>
     );
   }
-  const signedIn = !!session;
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-      <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="setup" />
-        {/* No swipe-back during a session: leaving must be a deliberate choice. */}
-        <Stack.Screen name="session/[id]" options={{ gestureEnabled: false, animation: 'fade' }} />
-        <Stack.Screen name="shop" />
-        <Stack.Screen name="history" />
-        <Stack.Screen name="profile" />
-      </Stack.Protected>
-      <Stack.Protected guard={!signedIn}>
-        <Stack.Screen name="sign-in" />
-      </Stack.Protected>
+    <Stack screenOptions={{ headerShown: false, animation: 'none', contentStyle: { backgroundColor: colors.bg } }}>
+      <Stack.Screen name="index" />
+      <Stack.Screen name="setup" />
+      {/* No swiping out of a running session. */}
+      <Stack.Screen name="session" options={{ gestureEnabled: false }} />
+      <Stack.Screen name="result" options={{ gestureEnabled: false }} />
+      <Stack.Screen name="shop" />
+      <Stack.Screen name="paused" />
     </Stack>
   );
 }
@@ -38,12 +31,10 @@ function RootNavigator() {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <AccountProvider>
-          <StatusBar style="dark" />
-          <RootNavigator />
-        </AccountProvider>
-      </AuthProvider>
+      <GameProvider>
+        <StatusBar style="dark" />
+        <Root />
+      </GameProvider>
     </SafeAreaProvider>
   );
 }
