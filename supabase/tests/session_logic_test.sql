@@ -86,7 +86,7 @@ select t.expect_error(:'alice', 'select public._flag_cheat(gen_random_uuid(), ''
 -- ---------------------------------------------------------------- validation
 select t.expect_error(:'alice', 'select public.start_session(7, 50, ''library'')', 'invalid_duration');
 select t.expect_error(:'alice', 'select public.start_session(25, 13, ''library'')', 'invalid_stake');
-select t.expect_error(:'alice', 'select public.start_session(25, 50, ''cafe'')', 'room_not_owned');
+select t.expect_error(:'alice', 'select public.start_session(25, 50, ''night'')', 'room_not_owned');
 
 -- ---------------------------------------------------------------- a 5-person pool
 set role authenticated;
@@ -243,14 +243,14 @@ select t.assert((select status = 'success' and payout = 25 from public.complete_
 reset role;
 
 -- ---------------------------------------------------------------- cosmetics
-select t.expect_error(:'carol', 'select public.purchase_cosmetic(''room'', ''observatory'')', 'insufficient_balance');
-select t.expect_error(:'carol', 'select public.equip_cosmetic(''room'', ''cafe'')', 'item_not_owned');
+select t.expect_error(:'carol', 'select public.purchase_cosmetic(''room'', ''arcade'')', 'insufficient_balance');
+select t.expect_error(:'carol', 'select public.equip_cosmetic(''room'', ''night'')', 'item_not_owned');
 set role authenticated;
 select set_config('request.jwt.claim.sub', :'alice', false) \gset ignored_
-select t.assert((select balance = 113 from public.purchase_cosmetic('room', 'cafe')), 'buying cafe costs 60');
-select t.assert((select room_id = 'cafe' from public.equip_cosmetic('room', 'cafe')), 'equip owned room');
+select t.assert((select balance = 113 from public.purchase_cosmetic('room', 'night')), 'buying night sky costs 60');
+select t.assert((select room_id = 'night' from public.equip_cosmetic('room', 'night')), 'equip owned room');
 reset role;
-select t.expect_error(:'alice', 'select public.purchase_cosmetic(''room'', ''cafe'')', 'already_owned');
+select t.expect_error(:'alice', 'select public.purchase_cosmetic(''room'', ''night'')', 'already_owned');
 
 select t.assert((select bool_and(balance = t.ledger(user_id)) from public.wallets),
                 'final: every wallet still matches its ledger');

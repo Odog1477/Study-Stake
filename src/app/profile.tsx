@@ -1,8 +1,8 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Modal, Text, TextInput, View } from 'react-native';
 
-import { Button, Card, H1, H2, Muted, Screen, colors, styles } from '@/components/ui';
+import { Button, Card, Dim, Header, Screen, colors, styles } from '@/components/ui';
 import { useAccount } from '@/lib/account';
 import { useAuth } from '@/lib/auth';
 import { errorMessage } from '@/lib/errors';
@@ -52,24 +52,24 @@ export default function Profile() {
 
   return (
     <Screen>
-      <H1>Profile</H1>
+      <Header title="Account" onBack={() => router.back()} />
       <Card>
-        <Muted>Signed in as</Muted>
+        <Dim>Signed in as</Dim>
         <Text style={{ fontSize: 16, color: colors.text }}>{session?.user.email}</Text>
       </Card>
       <Card>
-        <H2>
+        <Text style={{ fontSize: 17, fontWeight: '700', color: colors.text }}>
           Strikes: {wallet?.strikes ?? 0} / {config?.strike_limit ?? 3}
-        </H2>
-        <Muted>
+        </Text>
+        <Dim>
           {wallet?.staked_paused
             ? 'Staked sessions are paused. Practice mode is still available. An approved appeal removes a strike.'
             : 'A strike is added when a staked session is flagged. Flagged stakes are always refunded.'}
-        </Muted>
+        </Dim>
       </Card>
       <Card>
-        <H2>Flagged sessions</H2>
-        {flagged.length === 0 && <Muted>None. Keep it up.</Muted>}
+        <Text style={{ fontSize: 17, fontWeight: '700', color: colors.text }}>Flagged sessions</Text>
+        {flagged.length === 0 && <Dim>None. Keep it up.</Dim>}
         {flagged.map((s) => {
           const a = appealFor(s.id);
           return (
@@ -78,22 +78,22 @@ export default function Profile() {
                 <Text style={{ color: colors.text }}>
                   {s.duration_min} min · {s.stake} coins · {s.flag_reason?.replace('_', ' ')}
                 </Text>
-                <Muted>{new Date(s.started_at).toLocaleString()}</Muted>
+                <Dim>{new Date(s.started_at).toLocaleString()}</Dim>
               </View>
               <View style={{ width: 110 }}>
-                {a ? <Muted>Appeal {a.status}</Muted> : <Button title="Appeal" variant="secondary" onPress={() => setAppealing(s)} />}
+                {a ? <Dim>Appeal {a.status}</Dim> : <Button title="Appeal" variant="ghost" onPress={() => setAppealing(s)} />}
               </View>
             </View>
           );
         })}
       </Card>
-      <Button title="Sign out" variant="secondary" onPress={() => supabase.auth.signOut()} />
+      <Button title="Sign out" variant="ghost" onPress={() => supabase.auth.signOut()} />
 
       <Modal visible={!!appealing} transparent animationType="slide" onRequestClose={() => setAppealing(null)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' }}>
           <Card style={{ borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingBottom: 32 }}>
-            <H2>Appeal this flag</H2>
-            <Muted>Tell us what happened. A person reviews every appeal.</Muted>
+            <Text style={{ fontSize: 17, fontWeight: '700', color: colors.text }}>Appeal this flag</Text>
+            <Dim>Tell us what happened. A person reviews every appeal.</Dim>
             <TextInput
               style={[styles.input, { minHeight: 100, textAlignVertical: 'top' }]}
               multiline
@@ -101,10 +101,10 @@ export default function Profile() {
               value={message}
               onChangeText={setMessage}
               placeholder="e.g. A phone call pulled me out of the app"
-              placeholderTextColor={colors.muted}
+              placeholderTextColor={colors.dim}
             />
             <Button title="Submit appeal" onPress={submitAppeal} loading={busy} disabled={!message.trim()} />
-            <Button title="Cancel" variant="secondary" onPress={() => setAppealing(null)} />
+            <Button title="Cancel" variant="ghost" onPress={() => setAppealing(null)} />
           </Card>
         </View>
       </Modal>

@@ -12,7 +12,7 @@ function RootNavigator() {
   if (loading) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
-        <ActivityIndicator />
+        <ActivityIndicator color={colors.accent} />
       </View>
     );
   }
@@ -20,9 +20,13 @@ function RootNavigator() {
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="index" />
+        <Stack.Screen name="setup" />
         {/* No swipe-back during a session: leaving must be a deliberate choice. */}
         <Stack.Screen name="session/[id]" options={{ gestureEnabled: false, animation: 'fade' }} />
+        <Stack.Screen name="shop" />
+        <Stack.Screen name="history" />
+        <Stack.Screen name="profile" />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" />
