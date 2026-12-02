@@ -22,6 +22,10 @@ function RootNavigator() {
         <Stack.Screen name="session/[id]" options={{ gestureEnabled: false }} />
         <Stack.Screen name="shop" options={{ animation: 'slide_from_right' }} />
       </Stack.Protected>
+      {/* Phase 0 developer test screen; the entry point is hidden outside development. */}
+      <Stack.Protected guard={signedIn && __DEV__}>
+        <Stack.Screen name="world-lab" options={{ animation: 'slide_from_right', gestureEnabled: false }} />
+      </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" />
       </Stack.Protected>

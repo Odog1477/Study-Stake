@@ -7,10 +7,14 @@
     "@expo-google-fonts/inter": "^0.4.2",
     "@expo/vector-icons": "^15.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-three/fiber": "^9.8.2",
     "@supabase/supabase-js": "^2.119.2",
     "expo": "~58.1.0",
+    "expo-asset": "~58.0.21",
     "expo-constants": "~58.0.16",
+    "expo-file-system": "~58.0.15",
     "expo-font": "~58.0.12",
+    "expo-gl": "~58.0.4",
     "expo-keep-awake": "~58.0.4",
     "expo-linking": "~58.0.17",
     "expo-router": "~58.0.33",
@@ -22,10 +26,14 @@
     "react-native-screens": "~4.30.1",
     "react-native-svg": "15.16.0",
     "react-native-url-polyfill": "^4.0.0",
-    "react-native-web": "^0.21.4"
+    "react-native-web": "^0.21.4",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
+    "@types/three": "^0.187.0",
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~58.0.4",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -38,7 +46,8 @@
     "test:permissions": "supabase test db",
     "test:e2e": "node scripts/smoke-test.mjs",
     "env:hosted": "node -e \"require('fs').copyFileSync('.env.supabase-hosted','.env');console.log('App now uses HOSTED Supabase. Restart: npx expo start -c')\"",
-    "env:local": "node -e \"require('fs').copyFileSync('.env.supabase-local','.env');console.log('App now uses LOCAL Supabase. Restart: npx expo start -c')\""
+    "env:local": "node -e \"require('fs').copyFileSync('.env.supabase-local','.env');console.log('App now uses LOCAL Supabase. Restart: npx expo start -c')\"",
+    "lint": "expo lint"
   },
   "private": true
 }

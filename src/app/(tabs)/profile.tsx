@@ -98,7 +98,8 @@ export default function Profile() {
 
       <Card style={{ paddingVertical: space.xs }}>
         <Row icon="shopping-bag" title="Shop" subtitle="Rooms and outfits" onPress={() => router.push('/shop')} />
-        <Row icon="bar-chart-2" title="Session history" subtitle="Sessions and coin movements" onPress={() => router.navigate('/progress')} last />
+        <Row icon="bar-chart-2" title="Session history" subtitle="Sessions and coin movements" onPress={() => router.navigate('/progress')} last={!__DEV__} />
+        {__DEV__ && <Row icon="box" title="World lab" subtitle="Developer 3D performance test" onPress={() => router.push('/world-lab')} last />}
       </Card>
 
       {flagged.length > 0 && (
