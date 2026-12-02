@@ -85,6 +85,28 @@ if (!config.allowed_durations.includes(1)) {
   const done = await rpc('complete_session', { p_session: s.id });
   check(done.status === 'success' && done.payout >= 10, 'session completes; stake returned');
   check((await wallet()).balance >= 90, 'balance restored after success');
+
+  // Reward calculation: wait for the pool to settle (its join window may
+  // outlast a 1-minute session), then check the payout against the rule.
+  let pool = await rpc('get_pool_summary', { p_pool: s.pool_id });
+  const waited = pool.status !== 'settled';
+  if (waited) process.stdout.write('      waiting for pool to settle');
+  for (let i = 0; i < 60 && pool.status !== 'settled'; i++) {
+    await sleep(3000);
+    await rpc('refresh_my_state');
+    pool = await rpc('get_pool_summary', { p_pool: s.pool_id });
+    process.stdout.write('.');
+  }
+  if (waited) console.log('');
+  check(pool.status === 'settled', 'pool settles');
+  const final = (await sb.from('sessions').select('payout').eq('id', s.id).single()).data;
+  check(final.payout === 10 + (pool.share_per_winner ?? 0),
+    `payout = stake + share (${final.payout} = 10 + ${pool.share_per_winner ?? 0}; ${pool.members} in pool, ${pool.forfeit_total} forfeited)`);
+  const { data: rows } = await sb.from('transactions').select('type,amount,note').eq('session_id', s.id);
+  const sum = rows.reduce((a, t) => a + t.amount, 0);
+  check(rows.some((t) => t.type === 'stake' && t.amount === -10) && rows.some((t) => t.type === 'payout' && t.amount === 10),
+    'coin history records the stake and its return');
+  check(sum === final.payout - 10, `session's coin history nets to its winnings (${sum})`);
 }
 
 // 4. Give up early.
