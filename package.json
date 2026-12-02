@@ -30,7 +30,9 @@
     "typecheck": "tsc --noEmit",
     "test:db": "supabase/tests-plain/run_plain_postgres.sh",
     "test:permissions": "supabase test db",
-    "test:e2e": "node scripts/smoke-test.mjs"
+    "test:e2e": "node scripts/smoke-test.mjs",
+    "env:hosted": "node -e \"require('fs').copyFileSync('.env.supabase-hosted','.env');console.log('App now uses HOSTED Supabase. Restart: npx expo start -c')\"",
+    "env:local": "node -e \"require('fs').copyFileSync('.env.supabase-local','.env');console.log('App now uses LOCAL Supabase. Restart: npx expo start -c')\""
   },
   "private": true
 }
