@@ -1,93 +1,97 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Alert, View } from 'react-native';
 
-import { Button, Header, Screen, Tabs, colors } from '@/components/ui';
+import { RoomScene } from '@/components/RoomScene';
+import { Button, Choice, Coin, Screen, ScreenHeader, T } from '@/components/ui';
 import { ownedKey, useAccount } from '@/lib/account';
-import { outfitColor, roomGradient } from '@/lib/cosmetics';
+import { outfitColor } from '@/lib/cosmetics';
 import { errorMessage } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import type { CatalogItem, ItemType } from '@/lib/types';
+import { color, radius, space } from '@/theme/tokens';
 
-const TABS: ItemType[] = ['outfit', 'room'];
+const TABS = ['Rooms', 'Outfits'] as const;
 
 export default function Shop() {
   const { catalog, owned, equipped, wallet, refresh } = useAccount();
-  const [tab, setTab] = useState<ItemType>('outfit');
+  const [tab, setTab] = useState<(typeof TABS)[number]>('Rooms');
   const [busy, setBusy] = useState<string | null>(null);
+  const type: ItemType = tab === 'Rooms' ? 'room' : 'outfit';
+  const items = catalog.filter((c) => c.item_type === type);
+  const balance = wallet?.balance ?? 0;
 
-  async function equip(item: CatalogItem) {
+  async function act(item: CatalogItem, buyFirst: boolean) {
+    setBusy(ownedKey(item.item_type, item.item_id));
+    if (buyFirst) {
+      const { error } = await supabase.rpc('purchase_cosmetic', { p_item_type: item.item_type, p_item_id: item.item_id });
+      if (error) {
+        Alert.alert('Could not buy', errorMessage(error));
+        setBusy(null);
+        return;
+      }
+    }
     const { error } = await supabase.rpc('equip_cosmetic', { p_item_type: item.item_type, p_item_id: item.item_id });
     if (error) Alert.alert('Could not equip', errorMessage(error));
-  }
-
-  async function buy(item: CatalogItem) {
-    if ((wallet?.balance ?? 0) < item.price) {
-      Alert.alert('Not enough coins yet', 'Finish a session to earn more.');
-      return;
-    }
-    const { error } = await supabase.rpc('purchase_cosmetic', { p_item_type: item.item_type, p_item_id: item.item_id });
-    if (error) {
-      Alert.alert('Could not buy', errorMessage(error));
-      return;
-    }
-    await equip(item); // like the prototype: a new purchase is put on straight away
-  }
-
-  async function run(item: CatalogItem, fn: (i: CatalogItem) => Promise<void>) {
-    setBusy(ownedKey(item.item_type, item.item_id));
-    await fn(item);
     await refresh();
     setBusy(null);
   }
 
-  const items = catalog.filter((c) => c.item_type === tab);
+  function buy(item: CatalogItem) {
+    if (balance < item.price) {
+      Alert.alert('Not enough Focus Coins', `${item.name} costs ${item.price}. Complete staked sessions to earn more.`);
+      return;
+    }
+    Alert.alert(`Buy ${item.name}?`, `${item.price} Focus Coins. It will be equipped straight away.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Buy', onPress: () => act(item, true) },
+    ]);
+  }
 
   return (
-    <Screen>
-      <Header title="Shop" onBack={() => router.back()} />
-      <Tabs options={TABS} value={tab} onChange={setTab} label={(t) => (t === 'outfit' ? 'Outfits' : 'Rooms')} />
+    <Screen edges={['top', 'left', 'right', 'bottom']}>
+      <ScreenHeader title="Shop" subtitle="Rooms and outfits, bought with Focus Coins you earn by studying." />
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <T variant="overline">Your balance</T>
+        <Coin amount={balance} />
+      </View>
+      <Choice options={TABS} value={tab} onChange={setTab} equal />
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: space.md }}>
         {items.map((it) => {
           const key = ownedKey(it.item_type, it.item_id);
-          const isOwned = owned.has(key);
-          const isEquipped = tab === 'room' ? equipped?.room_id === it.item_id : equipped?.outfit_id === it.item_id;
+          const has = owned.has(key);
+          const on = type === 'room' ? equipped?.room_id === it.item_id : equipped?.outfit_id === it.item_id;
           return (
             <View
               key={key}
               style={{
-                width: '48%',
-                flexGrow: 1,
-                backgroundColor: colors.surface,
+                width: '48.5%',
+                backgroundColor: color.surface,
+                borderRadius: radius.lg,
                 borderWidth: 1,
-                borderColor: colors.border,
-                borderRadius: 16,
-                padding: 12,
-                gap: 8,
-                alignItems: 'center',
+                borderColor: on ? color.accent : color.border,
+                overflow: 'hidden',
               }}>
-              <View
-                style={{
-                  width: 52,
-                  height: 52,
-                  borderRadius: 14,
-                  ...(tab === 'outfit'
-                    ? { backgroundColor: outfitColor(it.item_id) }
-                    : { backgroundImage: roomGradient(it.item_id) }),
-                }}
-              />
-              <Text style={{ fontWeight: '600', fontSize: 14, color: colors.text }}>{it.name}</Text>
-              <Text style={{ fontSize: 13, color: colors.dim }}>{it.price === 0 ? 'Free' : `●${it.price}`}</Text>
-              {isEquipped ? (
-                <View style={{ backgroundColor: colors.mintSoft, borderRadius: 10, paddingVertical: 8, width: '100%', alignItems: 'center' }}>
-                  <Text style={{ color: colors.mint, fontWeight: '600', fontSize: 13 }}>Equipped</Text>
-                </View>
-              ) : isOwned ? (
-                <Button title="Equip" variant="ghost" small loading={busy === key} onPress={() => run(it, equip)} style={{ width: '100%' }} />
+              {type === 'room' ? (
+                <RoomScene roomId={it.item_id} outfitId={equipped?.outfit_id} animated={false} />
               ) : (
-                <Button title="Buy" small loading={busy === key} onPress={() => run(it, buy)} style={{ width: '100%' }} />
+                <View style={{ aspectRatio: 4 / 3, backgroundColor: color.surfaceHigh, alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: outfitColor(it.item_id), borderWidth: 3, borderColor: color.surfaceRaised }} />
+                </View>
               )}
+              <View style={{ padding: space.md, gap: space.sm }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <T variant="label" numberOfLines={1} style={{ flex: 1 }}>{it.name}</T>
+                  {!has && (it.price === 0 ? <T variant="caption">Free</T> : <Coin amount={it.price} size="sm" tint={color.textSecondary} />)}
+                </View>
+                {on ? (
+                  <Button title="Equipped" size="sm" variant="ghost" icon="check" onPress={() => {}} disabled />
+                ) : has ? (
+                  <Button title="Equip" size="sm" variant="secondary" loading={busy === key} onPress={() => act(it, false)} />
+                ) : (
+                  <Button title="Buy" size="sm" loading={busy === key} onPress={() => buy(it)} />
+                )}
+              </View>
             </View>
           );
         })}

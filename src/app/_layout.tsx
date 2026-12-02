@@ -1,32 +1,26 @@
+import { Fraunces_500Medium, Fraunces_600SemiBold, useFonts } from '@expo-google-fonts/fraunces';
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { colors } from '@/components/ui';
+import { Loading } from '@/components/ui';
 import { AccountProvider } from '@/lib/account';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { color } from '@/theme/tokens';
 
 function RootNavigator() {
   const { session, loading } = useAuth();
-  if (loading) {
-    return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
-        <ActivityIndicator color={colors.accent} />
-      </View>
-    );
-  }
+  if (loading) return <Loading />;
   const signedIn = !!session;
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg }, animation: 'fade' }}>
       <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="setup" />
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="setup" options={{ animation: 'slide_from_bottom' }} />
         {/* No swipe-back during a session: leaving must be a deliberate choice. */}
-        <Stack.Screen name="session/[id]" options={{ gestureEnabled: false, animation: 'fade' }} />
-        <Stack.Screen name="shop" />
-        <Stack.Screen name="history" />
-        <Stack.Screen name="profile" />
+        <Stack.Screen name="session/[id]" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="shop" options={{ animation: 'slide_from_right' }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" />
@@ -36,14 +30,25 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
+  const [fontsLoaded] = useFonts({
+    Fraunces_500Medium,
+    Fraunces_600SemiBold,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+  });
   return (
-    <SafeAreaProvider>
-      <AuthProvider>
-        <AccountProvider>
-          <StatusBar style="dark" />
-          <RootNavigator />
-        </AccountProvider>
-      </AuthProvider>
+    <SafeAreaProvider style={{ backgroundColor: color.bg }}>
+      <StatusBar style="light" />
+      {fontsLoaded ? (
+        <AuthProvider>
+          <AccountProvider>
+            <RootNavigator />
+          </AccountProvider>
+        </AuthProvider>
+      ) : (
+        <Loading />
+      )}
     </SafeAreaProvider>
   );
 }

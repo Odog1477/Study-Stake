@@ -1,203 +1,217 @@
-// Visual building blocks, styled after the original StudyStake prototype.
-import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type TextStyle, type ViewStyle } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+// Study Stake component library. Screens compose these; they never style
+// raw primitives with ad-hoc colours or sizes.
+import { Feather } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
+import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
-import { useAccount } from '@/lib/account';
+import { color, motion, radius, space, type } from '@/theme/tokens';
 
-export const colors = {
-  bg: '#f4f6fb',
-  surface: '#ffffff',
-  surface2: '#eef1f9',
-  text: '#161b26',
-  dim: '#5b6475',
-  border: '#dde2ee',
-  accent: '#e08a2c',
-  accentSoft: '#fdeedc',
-  onAccent: '#1b1206',
-  mint: '#15855e',
-  mintSoft: '#def6ec',
-  coral: '#d1465a',
-  coralSoft: '#fde3e7',
-};
+export type IconName = ComponentProps<typeof Feather>['name'];
 
-/** Page wrapper: safe area, optional top bar, scrolling content. */
+export function Icon({ name, size = 18, tint = color.textSecondary }: { name: IconName; size?: number; tint?: string }) {
+  return <Feather name={name} size={size} color={tint} />;
+}
+
+export function T({
+  variant = 'body',
+  style,
+  children,
+  numberOfLines,
+  accessibilityLabel,
+}: {
+  variant?: keyof typeof type;
+  style?: StyleProp<TextStyle>;
+  children: ReactNode;
+  numberOfLines?: number;
+  accessibilityLabel?: string;
+}) {
+  return (
+    <Text style={[type[variant], style]} numberOfLines={numberOfLines} accessibilityLabel={accessibilityLabel}>
+      {children}
+    </Text>
+  );
+}
+
+/** Fades and lifts its content in on mount. */
+export function FadeIn({ children, delay = 0, style }: { children: ReactNode; delay?: number; style?: StyleProp<ViewStyle> }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(v, { toValue: 1, duration: motion.slow, delay, useNativeDriver: true }).start();
+  }, [v, delay]);
+  return (
+    <Animated.View
+      style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] }]}>
+      {children}
+    </Animated.View>
+  );
+}
+
 export function Screen({
   children,
   scroll = true,
-  topBar = true,
+  edges = ['top', 'left', 'right'],
+  contentStyle,
 }: {
   children: ReactNode;
   scroll?: boolean;
-  topBar?: boolean;
+  edges?: Edge[];
+  contentStyle?: StyleProp<ViewStyle>;
 }) {
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
-      {topBar && <TopBar />}
+    <SafeAreaView style={s.screen} edges={edges}>
       {scroll ? (
-        <ScrollView contentContainerStyle={styles.content}>{children}</ScrollView>
+        <ScrollView contentContainerStyle={[s.content, contentStyle]} showsVerticalScrollIndicator={false}>
+          {children}
+        </ScrollView>
       ) : (
-        <View style={[styles.content, { flex: 1 }]}>{children}</View>
+        <View style={[s.content, { flex: 1 }, contentStyle]}>{children}</View>
       )}
     </SafeAreaView>
   );
 }
 
-/** Balance pill · app name · strike dots. */
-export function TopBar() {
-  const { wallet, config } = useAccount();
-  const limit = config?.strike_limit ?? 3;
+/** Title row for pushed (non-tab) screens, with a back control. */
+export function ScreenHeader({ title, subtitle, onBack }: { title: string; subtitle?: string; onBack?: () => void }) {
   return (
-    <View style={styles.topbar}>
-      <View style={styles.pill}>
-        <Text style={styles.coin}>●</Text>
-        <Text style={styles.pillText}>{wallet?.balance ?? 0}</Text>
-      </View>
-      <Text style={styles.brand}>StudyStake</Text>
-      <View style={{ flexDirection: 'row', gap: 4 }} accessibilityLabel={`${wallet?.strikes ?? 0} of ${limit} strikes`}>
-        {Array.from({ length: limit }, (_, i) => (
-          <View key={i} style={[styles.strikeDot, i < (wallet?.strikes ?? 0) && { backgroundColor: colors.coral }]} />
-        ))}
-      </View>
+    <View style={{ gap: space.md, marginBottom: space.sm }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Back"
+        hitSlop={12}
+        onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
+        style={s.back}>
+        <Icon name="chevron-left" size={22} tint={color.text} />
+      </Pressable>
+      <T variant="title">{title}</T>
+      {subtitle ? <T variant="caption">{subtitle}</T> : null}
     </View>
   );
 }
 
-export function Coin({ amount, style }: { amount: number | string; style?: TextStyle }) {
+export function Card({
+  children,
+  style,
+  raised,
+  onPress,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  raised?: boolean;
+  onPress?: () => void;
+}) {
+  const body = [s.card, raised && { backgroundColor: color.surfaceRaised }, style];
+  if (!onPress) return <View style={body}>{children}</View>;
   return (
-    <Text style={style}>
-      <Text style={styles.coin}>●</Text>
-      {amount}
-    </Text>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [body, pressed && { opacity: 0.85 }]}>
+      {children}
+    </Pressable>
   );
 }
 
-export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
-  return <View style={[styles.card, style]}>{children}</View>;
-}
-
-export function Title({ children, style }: { children: ReactNode; style?: TextStyle }) {
-  return <Text style={[styles.title, style]}>{children}</Text>;
-}
-
-export function SectionTitle({ children }: { children: ReactNode }) {
-  return <Text style={styles.sectionTitle}>{children}</Text>;
-}
-
-export function Dim({ children, style }: { children: ReactNode; style?: TextStyle }) {
-  return <Text style={[styles.dim, style]}>{children}</Text>;
-}
-
-export function Banner({ children, tone = 'mint' }: { children: ReactNode; tone?: 'mint' | 'coral' }) {
-  const bg = tone === 'mint' ? colors.mintSoft : colors.coralSoft;
-  const fg = tone === 'mint' ? colors.mint : colors.coral;
-  return (
-    <View style={[styles.banner, { backgroundColor: bg }]}>
-      <Text style={{ color: fg, fontSize: 14, fontWeight: '600' }}>{children}</Text>
-    </View>
-  );
-}
-
-type Variant = 'primary' | 'ghost' | 'mint' | 'coral';
-const VARIANTS: Record<Variant, { bg: string; fg: string }> = {
-  primary: { bg: colors.accent, fg: colors.onAccent },
-  ghost: { bg: colors.surface2, fg: colors.text },
-  mint: { bg: colors.mint, fg: '#fff' },
-  coral: { bg: colors.coral, fg: '#fff' },
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+const BTN: Record<Variant, { bg: string; fg: string; border?: string }> = {
+  primary: { bg: color.accent, fg: color.accentText },
+  secondary: { bg: color.surfaceRaised, fg: color.text, border: color.borderStrong },
+  ghost: { bg: 'transparent', fg: color.textSecondary },
+  danger: { bg: color.dangerSoft, fg: color.danger },
 };
 
 export function Button({
   title,
   onPress,
   variant = 'primary',
-  disabled,
+  icon,
   loading,
-  small,
+  disabled,
+  size = 'md',
   style,
 }: {
   title: string;
   onPress: () => void;
   variant?: Variant;
-  disabled?: boolean;
+  icon?: IconName;
   loading?: boolean;
-  small?: boolean;
-  style?: ViewStyle;
+  disabled?: boolean;
+  size?: 'md' | 'sm';
+  style?: StyleProp<ViewStyle>;
 }) {
-  const v = VARIANTS[variant];
+  const v = BTN[variant];
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled, busy: !!loading }}
       onPress={onPress}
       disabled={disabled || loading}
       style={({ pressed }) => [
-        small ? styles.buttonSmall : styles.button,
-        { backgroundColor: v.bg, opacity: disabled ? 0.45 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
+        s.btn,
+        size === 'sm' && s.btnSm,
+        { backgroundColor: v.bg, opacity: disabled ? 0.4 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] },
+        v.border && { borderWidth: 1, borderColor: v.border },
         style,
       ]}>
       {loading ? (
         <ActivityIndicator color={v.fg} />
       ) : (
-        <Text style={[small ? styles.buttonTextSmall : styles.buttonText, { color: v.fg }]}>{title}</Text>
+        <>
+          {icon && <Icon name={icon} size={size === 'sm' ? 15 : 17} tint={v.fg} />}
+          <Text style={[type.label, { color: v.fg, fontSize: size === 'sm' ? 13 : 15 }]}>{title}</Text>
+        </>
       )}
     </Pressable>
   );
 }
 
-/** A wrapping row of selectable chips. */
-export function Chips<T extends string | number>({
-  options,
-  value,
-  onChange,
-  label = String,
-}: {
-  options: readonly T[];
-  value: T | null;
-  onChange: (v: T) => void;
-  label?: (v: T) => string;
-}) {
+/** A coin amount: small amber disc + number. */
+export function Coin({ amount, size = 'md', tint = color.text }: { amount: number | string; size?: 'sm' | 'md' | 'lg'; tint?: string }) {
+  const d = size === 'lg' ? 14 : size === 'md' ? 10 : 8;
+  const t = size === 'lg' ? type.number : size === 'md' ? type.label : type.caption;
   return (
-    <View style={styles.chipRow}>
-      {options.map((opt) => {
-        const selected = opt === value;
-        return (
-          <Pressable
-            key={String(opt)}
-            accessibilityRole="button"
-            accessibilityState={{ selected }}
-            onPress={() => onChange(opt)}
-            style={[styles.chip, selected && styles.chipSelected]}>
-            <Text style={styles.chipText}>{label(opt)}</Text>
-          </Pressable>
-        );
-      })}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: size === 'lg' ? 10 : 6 }}>
+      <View style={{ width: d, height: d, borderRadius: d / 2, backgroundColor: color.accent }} />
+      <Text style={[t, { color: tint }]}>{amount}</Text>
     </View>
   );
 }
 
-/** Segmented tabs (Outfits / Rooms, Sessions / Coins). */
-export function Tabs<T extends string>({
+/** Single-select pills. */
+export function Choice<V extends string | number>({
   options,
   value,
   onChange,
   label = String,
+  equal,
 }: {
-  options: readonly T[];
-  value: T;
-  onChange: (v: T) => void;
-  label?: (v: T) => string;
+  options: readonly V[];
+  value: V | null;
+  onChange: (v: V) => void;
+  label?: (v: V) => string;
+  equal?: boolean;
 }) {
   return (
-    <View style={{ flexDirection: 'row', gap: 8 }}>
-      {options.map((opt) => {
-        const on = opt === value;
+    <View style={s.choiceRow}>
+      {options.map((o) => {
+        const on = o === value;
         return (
           <Pressable
-            key={opt}
-            accessibilityRole="tab"
+            key={String(o)}
+            accessibilityRole="radio"
             accessibilityState={{ selected: on }}
-            onPress={() => onChange(opt)}
-            style={[styles.tab, on && { backgroundColor: colors.accent }]}>
-            <Text style={{ fontWeight: '600', color: on ? colors.onAccent : colors.dim }}>{label(opt)}</Text>
+            onPress={() => onChange(o)}
+            style={[s.choice, equal && { flex: 1 }, on && s.choiceOn]}>
+            <Text style={[type.label, { color: on ? color.text : color.textSecondary, textAlign: 'center' }]}>{label(o)}</Text>
           </Pressable>
         );
       })}
@@ -205,78 +219,162 @@ export function Tabs<T extends string>({
   );
 }
 
-/** Title row with a small "Done"/"Back" button on the right. */
-export function Header({ title, onBack, backLabel = 'Done' }: { title: string; onBack: () => void; backLabel?: string }) {
+export function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
   return (
-    <View style={styles.row}>
-      <Title>{title}</Title>
-      <Button title={backLabel} variant="ghost" small onPress={onBack} style={{ paddingHorizontal: 14 }} />
+    <View style={s.sectionHeader}>
+      <T variant="overline">{title}</T>
+      {action && onAction ? (
+        <Pressable accessibilityRole="button" hitSlop={8} onPress={onAction}>
+          <T variant="caption" style={{ color: color.accent }}>
+            {action}
+          </T>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
-export const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: 18, paddingTop: 20, paddingBottom: 32, gap: 12, width: '100%', maxWidth: 480, alignSelf: 'center' },
-  topbar: {
+export function Stat({ label, value, icon, style }: { label: string; value: ReactNode; icon?: IconName; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[s.stat, style]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        {icon && <Icon name={icon} size={13} tint={color.textMuted} />}
+        <T variant="overline">{label}</T>
+      </View>
+      {typeof value === 'string' || typeof value === 'number' ? <T variant="number">{value}</T> : value}
+    </View>
+  );
+}
+
+export function Row({
+  icon,
+  iconTint = color.textSecondary,
+  title,
+  subtitle,
+  right,
+  onPress,
+  last,
+}: {
+  icon?: IconName;
+  iconTint?: string;
+  title: string;
+  subtitle?: string;
+  right?: ReactNode;
+  onPress?: () => void;
+  last?: boolean;
+}) {
+  const content = (
+    <View style={[s.row, !last && s.rowDivider]}>
+      {icon && (
+        <View style={s.rowIcon}>
+          <Icon name={icon} size={16} tint={iconTint} />
+        </View>
+      )}
+      <View style={{ flex: 1, gap: 2 }}>
+        <T variant="bodyMedium" numberOfLines={1}>
+          {title}
+        </T>
+        {subtitle ? <T variant="caption" numberOfLines={1}>{subtitle}</T> : null}
+      </View>
+      {right}
+      {onPress && <Icon name="chevron-right" size={18} tint={color.textMuted} />}
+    </View>
+  );
+  if (!onPress) return content;
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => pressed && { opacity: 0.7 }}>
+      {content}
+    </Pressable>
+  );
+}
+
+export function Badge({ label, tone = 'neutral' }: { label: string; tone?: 'neutral' | 'success' | 'danger' | 'accent' }) {
+  const map = {
+    neutral: [color.sageSoft, color.textSecondary],
+    success: [color.successSoft, color.success],
+    danger: [color.dangerSoft, color.danger],
+    accent: [color.accentSoft, color.accent],
+  } as const;
+  const [bg, fg] = map[tone];
+  return (
+    <View style={{ backgroundColor: bg, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 }}>
+      <Text style={[type.caption, { color: fg, fontSize: 12 }]}>{label}</Text>
+    </View>
+  );
+}
+
+export function ProgressBar({ value, height = 4 }: { value: number; height?: number }) {
+  return (
+    <View style={{ height, borderRadius: height, backgroundColor: color.border, overflow: 'hidden' }}>
+      <View style={{ height, width: `${Math.max(0, Math.min(1, value)) * 100}%`, backgroundColor: color.accent }} />
+    </View>
+  );
+}
+
+export function EmptyState({ icon, title, body, action }: { icon: IconName; title: string; body: string; action?: ReactNode }) {
+  return (
+    <View style={{ alignItems: 'center', paddingVertical: space.xl, gap: space.sm }}>
+      <View style={s.emptyIcon}>
+        <Icon name={icon} size={20} tint={color.sage} />
+      </View>
+      <T variant="label" style={{ textAlign: 'center' }}>
+        {title}
+      </T>
+      <T variant="caption" style={{ textAlign: 'center', maxWidth: 280 }}>
+        {body}
+      </T>
+      {action}
+    </View>
+  );
+}
+
+export function Loading() {
+  return (
+    <View style={{ flex: 1, backgroundColor: color.bg, alignItems: 'center', justifyContent: 'center' }}>
+      <ActivityIndicator color={color.accent} />
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: color.bg },
+  content: { paddingHorizontal: space.xl, paddingTop: space.lg, paddingBottom: space.xxxl, gap: space.lg, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  back: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: color.surfaceRaised,
+    borderWidth: 1,
+    borderColor: color.border,
+  },
+  card: { backgroundColor: color.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: color.border, padding: space.lg },
+  btn: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 14,
-    paddingHorizontal: 18,
-    backgroundColor: colors.bg,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    justifyContent: 'center',
+    gap: space.sm,
+    minHeight: 52,
+    paddingHorizontal: space.xl,
+    borderRadius: radius.md,
   },
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.surface2,
-    borderRadius: 999,
-    paddingVertical: 7,
-    paddingHorizontal: 12,
-  },
-  pillText: { fontWeight: '600', fontSize: 14, color: colors.text },
-  brand: { fontWeight: '700', fontSize: 17, color: colors.text },
-  coin: { color: colors.accent },
-  strikeDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.border },
-  card: {
-    backgroundColor: colors.surface,
+  btnSm: { minHeight: 38, paddingHorizontal: space.lg, borderRadius: radius.sm },
+  choiceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  choice: {
+    minHeight: 44,
+    paddingHorizontal: space.lg,
+    justifyContent: 'center',
+    borderRadius: radius.md,
+    backgroundColor: color.surface,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 18,
-    padding: 16,
-    gap: 8,
+    borderColor: color.border,
   },
-  title: { fontSize: 24, fontWeight: '700', color: colors.text },
-  sectionTitle: { fontSize: 13, fontWeight: '700', color: colors.dim, marginTop: 10 },
-  dim: { fontSize: 14, color: colors.dim, lineHeight: 20 },
-  banner: { borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14 },
-  button: { borderRadius: 14, paddingVertical: 15, paddingHorizontal: 18, alignItems: 'center' },
-  buttonSmall: { borderRadius: 10, paddingVertical: 8, paddingHorizontal: 10, alignItems: 'center' },
-  buttonText: { fontSize: 16, fontWeight: '600' },
-  buttonTextSmall: { fontSize: 13, fontWeight: '600' },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: {
-    backgroundColor: colors.surface2,
-    borderWidth: 2,
-    borderColor: 'transparent',
-    borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-  },
-  chipSelected: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
-  chipText: { fontWeight: '600', fontSize: 14, color: colors.text },
-  tab: { flex: 1, padding: 10, borderRadius: 12, backgroundColor: colors.surface2, alignItems: 'center' },
-  input: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 14,
-    padding: 14,
-    fontSize: 16,
-    color: colors.text,
-  },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  choiceOn: { borderColor: color.accent, backgroundColor: color.accentSoft },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: space.sm },
+  stat: { flex: 1, gap: space.sm, backgroundColor: color.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: color.border, padding: space.lg },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
+  rowDivider: { borderBottomWidth: 1, borderBottomColor: color.border },
+  rowIcon: { width: 34, height: 34, borderRadius: radius.sm, backgroundColor: color.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
+  emptyIcon: { width: 44, height: 44, borderRadius: radius.pill, backgroundColor: color.sageSoft, alignItems: 'center', justifyContent: 'center' },
 });

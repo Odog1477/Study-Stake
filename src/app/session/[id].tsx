@@ -2,16 +2,16 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, BackHandler, Text, View, useWindowDimensions } from 'react-native';
+import { Alert, AppState, BackHandler, Modal, View, useWindowDimensions } from 'react-native';
 
-import { Buddy } from '@/components/Buddy';
-import { Button, Card, Dim, Screen, Title, colors, styles } from '@/components/ui';
+import { RoomScene } from '@/components/RoomScene';
+import { Badge, Button, Card, Coin, FadeIn, Icon, Loading, ProgressBar, Screen, T } from '@/components/ui';
 import { useAccount } from '@/lib/account';
-import { outfitColor, roomGradient } from '@/lib/cosmetics';
 import { errorCode, errorMessage } from '@/lib/errors';
 import { serverNow, syncServerClock } from '@/lib/serverClock';
 import { supabase } from '@/lib/supabase';
 import type { FlagReason, PoolSummary, StudySession } from '@/lib/types';
+import { color, radius, space } from '@/theme/tokens';
 
 const POLL_MS = 3000;
 const POOL_POLL_MS = 15000;
@@ -31,7 +31,6 @@ function fmt(ms: number) {
   const mm = String(m).padStart(h ? 2 : 1, '0');
   return `${h ? `${h}:` : ''}${mm}:${String(s).padStart(2, '0')}`;
 }
-
 export default function SessionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { refresh, equipped } = useAccount();
@@ -200,99 +199,67 @@ export default function SessionScreen() {
     }
   }
 
-  if (!session) {
-    return (
-      <Screen>
-        <Dim>Loading session…</Dim>
-      </Screen>
-    );
-  }
+
+  if (!session) return <Loading />;
 
   if (!active) return <Result session={session} pool={pool} />;
 
   const progress = 1 - Math.max(0, remaining) / (session.duration_min * 60_000);
   const checkinLeft = checkin ? Math.max(0, Math.ceil((checkin.dueAt - now) / 1000)) : 0;
-  const stageSize = Math.min(width, 480) - 36;
+  const sceneWidth = Math.min(width, 560) - space.xl * 2;
 
   return (
-    <Screen>
-      <View
-        style={{
-          width: stageSize,
-          height: stageSize,
-          borderRadius: 24,
-          overflow: 'hidden',
-          borderWidth: 1,
-          borderColor: colors.border,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundImage: roomGradient(session.room_id),
-        }}>
-        <View style={{ position: 'absolute', top: 16, left: 0, right: 0, alignItems: 'center' }}>
-          <View style={{ backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 18 }}>
-            <Text style={{ color: '#fff', fontSize: 22, fontWeight: '700', fontVariant: ['tabular-nums'] }}>
-              {fmt(remaining)}
-            </Text>
-          </View>
-        </View>
-
-        <Buddy size={stageSize * 0.46} outfit={outfitColor(equipped?.outfit_id ?? 'hoodie')} />
-
-        <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 6, backgroundColor: 'rgba(255,255,255,0.25)' }}>
-          <View style={{ height: 6, width: `${progress * 100}%`, backgroundColor: colors.accent }} />
-        </View>
-
-        {checkin && (
-          <View
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              backgroundColor: 'rgba(10,12,18,0.72)',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 14,
-              padding: 20,
-            }}>
-            <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600' }}>Still here? Tap in {checkinLeft}s</Text>
-            <Button title="I'm here ✓" onPress={answerCheckin} style={{ paddingHorizontal: 28 }} />
-          </View>
-        )}
+    <Screen edges={['top', 'left', 'right', 'bottom']} scroll={false} contentStyle={{ justifyContent: 'space-between' }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <T variant="overline">{session.duration_min}-minute session</T>
+        {session.stake ? <Coin amount={`${session.stake} staked`} size="sm" tint={color.textSecondary} /> : <Badge label="Practice" />}
       </View>
 
-      <Text style={{ textAlign: 'center', color: colors.dim, fontSize: 13 }}>
-        {session.stake ? (
-          <>
-            Staked <Text style={{ color: colors.accent }}>●</Text>
-            <Text style={{ fontWeight: '700' }}>{session.stake}</Text> · stay in the app the whole time
-          </>
-        ) : (
-          'Practice session · stay in the app the whole time'
-        )}
-      </Text>
-      {pool && (
-        <Dim style={{ textAlign: 'center', fontSize: 13 }}>
-          Your pool: {pool.members} in · {pool.active} studying · {pool.forfeited} left early
-        </Dim>
-      )}
-      <Button
-        title={session.stake ? 'Leave early (forfeit stake)' : 'End practice session'}
-        variant="coral"
-        onPress={confirmGiveUp}
-        loading={busy}
-      />
+      <View style={{ alignItems: 'center', gap: space.xl }}>
+        <View style={{ width: sceneWidth, borderRadius: radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: color.border }}>
+          <RoomScene roomId={session.room_id} outfitId={equipped?.outfit_id} focused />
+        </View>
+        <View style={{ alignItems: 'center', gap: space.md, width: '100%' }}>
+          <T variant="timer" accessibilityLabel={`Time remaining ${fmt(remaining)}`}>{fmt(remaining)}</T>
+          <View style={{ width: '70%' }}>
+            <ProgressBar value={progress} height={3} />
+          </View>
+          <T variant="caption" style={{ textAlign: 'center' }}>
+            Stay in Study Stake until the timer ends.{'\n'}Check-ins appear at random moments.
+          </T>
+          {pool && pool.members > 1 && (
+            <T variant="caption" style={{ color: color.textMuted }}>
+              {pool.members} in your pool · {pool.active} studying · {pool.forfeit_total} forfeited
+            </T>
+          )}
+        </View>
+      </View>
+
+      <Button title={session.stake ? 'End early and forfeit' : 'End practice'} variant="danger" onPress={confirmGiveUp} loading={busy} />
+
+      <Modal visible={!!checkin} transparent animationType="fade" statusBarTranslucent onRequestClose={answerCheckin}>
+        <View style={{ flex: 1, backgroundColor: color.overlay, alignItems: 'center', justifyContent: 'center', padding: space.xl }}>
+          <FadeIn style={{ width: '100%', maxWidth: 360 }}>
+            <Card raised style={{ alignItems: 'center', gap: space.md, paddingVertical: space.xxl }}>
+              <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: color.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="bell" size={20} tint={color.accent} />
+              </View>
+              <T variant="heading">Still with us?</T>
+              <T variant="caption">Confirm within {checkinLeft} seconds to keep your session.</T>
+              <Button title="I'm here" icon="check" onPress={answerCheckin} style={{ alignSelf: 'stretch', marginTop: space.sm }} />
+            </Card>
+          </FadeIn>
+        </View>
+      </Modal>
     </Screen>
   );
 }
 
-function Line({ left, right, dim }: { left: string; right: string; dim?: boolean }) {
-  const style = { color: dim ? colors.dim : colors.text, fontSize: dim ? 13 : 15 };
+function Line({ left, right, muted, strong }: { left: string; right: string; muted?: boolean; strong?: boolean }) {
   return (
-    <View style={styles.row}>
-      <Text style={[style, { flex: 1 }]}>{left}</Text>
-      <Text style={[style, !dim && { fontWeight: '700' }]}>{right}</Text>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.md }}>
+      <T variant={strong ? 'label' : 'body'} style={[{ flex: 1 }, muted && { color: color.textSecondary, fontSize: 14 }]}>{left}</T>
+      <T variant={strong ? 'label' : 'body'} style={muted ? { color: color.textSecondary, fontSize: 14 } : undefined}>{right}</T>
     </View>
   );
 }
@@ -300,84 +267,77 @@ function Line({ left, right, dim }: { left: string; right: string; dim?: boolean
 function Result({ session, pool }: { session: StudySession; pool: PoolSummary | null }) {
   const settled = !session.pool_id || pool?.status === 'settled';
   const share = settled && session.payout !== null ? session.payout - session.stake : null;
-
-  let badge = '';
-  let badgeBg = '';
-  let title = '';
-  let body = '';
-  if (session.status === 'success') {
-    badge = '✅';
-    badgeBg = colors.mintSoft;
-    title = 'Session complete';
-    body = session.stake
-      ? settled
-        ? 'You stayed focused the whole way.'
-        : 'You stayed focused the whole way. Your stake is back; your share of the pool lands when everyone in it has finished.'
-      : 'Nice work. Practice sessions have nothing at stake.';
-  } else if (session.status === 'forfeit') {
-    badge = '🚪';
-    badgeBg = colors.coralSoft;
-    title = 'Left early';
-    body = session.stake
-      ? `Your stake of ●${session.stake} was forfeited and split among everyone who finished their session.`
-      : 'Practice session ended.';
-  } else {
-    badge = '🚩';
-    badgeBg = colors.accentSoft;
-    title = session.flag_reason === 'missed_checkin' ? 'Missed a check-in' : 'Flagged for leaving the app';
-    body = `${session.flag_reason ? FLAG_TEXT[session.flag_reason] : ''} ${
-      session.stake
-        ? `Your stake of ●${session.stake} was fully refunded. No winnings this time, and a strike was added. If this was a mistake you can appeal from your account page.`
-        : 'Practice sessions do not add strikes.'
-    }`;
-  }
-
-  // The house keeps the cut plus any rounding remainder from the forfeits.
   const houseFee = pool && pool.share_per_winner !== null ? pool.forfeit_total - pool.share_per_winner * pool.finished : null;
 
+  const view = {
+    success: {
+      icon: 'check' as const,
+      tint: color.success,
+      bg: color.successSoft,
+      title: 'Session complete',
+      body: session.stake
+        ? settled
+          ? 'You stayed with it to the end.'
+          : 'Your stake is back. Your share of the pool arrives once everyone in it has finished.'
+        : 'Practice complete. Nothing was at stake.',
+    },
+    forfeit: {
+      icon: 'x' as const,
+      tint: color.danger,
+      bg: color.dangerSoft,
+      title: 'Session ended early',
+      body: session.stake ? `Your ${session.stake} Focus Coins went to the pool for those who finished.` : 'Practice session ended.',
+    },
+    cheat: {
+      icon: 'flag' as const,
+      tint: color.textSecondary,
+      bg: color.sageSoft,
+      title: session.flag_reason === 'missed_checkin' ? 'Missed a check-in' : 'Session flagged',
+      body: `${session.flag_reason ? FLAG_TEXT[session.flag_reason] : ''} ${
+        session.stake
+          ? `Your ${session.stake} Focus Coins were refunded in full and a strike was added. If this was a mistake, appeal it from Profile.`
+          : 'Practice sessions never add strikes.'
+      }`,
+    },
+    active: { icon: 'clock' as const, tint: color.accent, bg: color.accentSoft, title: '', body: '' },
+  }[session.status];
+
   return (
-    <Screen>
-      <View style={{ alignItems: 'center', marginTop: 10, gap: 6 }}>
-        <View
-          style={{
-            width: 72,
-            height: 72,
-            borderRadius: 36,
-            backgroundColor: badgeBg,
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: 8,
-          }}>
-          <Text style={{ fontSize: 32 }}>{badge}</Text>
+    <Screen edges={['top', 'left', 'right', 'bottom']} contentStyle={{ paddingTop: space.xxxl }}>
+      <FadeIn style={{ alignItems: 'center', gap: space.md }}>
+        <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: view.bg, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={view.icon} size={26} tint={view.tint} />
         </View>
-        <Title>{title}</Title>
-        <Dim style={{ textAlign: 'center' }}>{body}</Dim>
-      </View>
+        <T variant="title" style={{ textAlign: 'center' }}>{view.title}</T>
+        <T variant="body" style={{ textAlign: 'center', color: color.textSecondary }}>{view.body}</T>
+      </FadeIn>
 
       {session.status === 'success' && session.stake > 0 && (
-        <Card style={{ marginTop: 8 }}>
-          <Line left="Stake returned" right={`●${session.stake}`} />
-          {settled && pool ? (
-            <>
-              <Line
-                left={`${pool.finished} finished, ${pool.forfeited} forfeited`}
-                right={`●${share ?? 0} share`}
-              />
-              {houseFee !== null && houseFee > 0 && <Line dim left="House fee (from forfeits only)" right={`−●${houseFee}`} />}
-              <View style={{ height: 1, backgroundColor: colors.border, marginVertical: 4 }} />
-              <Line left="Total back" right={`●${session.payout ?? session.stake}`} />
-            </>
-          ) : (
-            <Dim style={{ fontSize: 13 }}>
-              {pool
-                ? pool.active > 0 ? `Waiting on ${pool.active} ${pool.active === 1 ? 'person' : 'people'} still studying…` : 'Waiting for latecomers to join your pool…'
-                : 'Waiting for your pool to settle…'}
-            </Dim>
-          )}
-        </Card>
+        <FadeIn delay={120}>
+          <Card style={{ gap: space.md }}>
+            <Line left="Stake returned" right={`${session.stake}`} />
+            {settled && pool ? (
+              <>
+                <Line left={`Pool share · ${pool.finished} finished, ${pool.forfeited} ended early`} right={`+${share ?? 0}`} />
+                {houseFee !== null && houseFee > 0 && <Line muted left="House fee, from forfeits only" right={`${houseFee}`} />}
+                <View style={{ height: 1, backgroundColor: color.border }} />
+                <Line strong left="Total returned" right={`${session.payout ?? session.stake}`} />
+              </>
+            ) : (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+                <Icon name="clock" size={14} tint={color.textMuted} />
+                <T variant="caption">
+                  {pool && pool.active > 0
+                    ? `Waiting on ${pool.active} ${pool.active === 1 ? 'person' : 'people'} still studying`
+                    : 'Your pool is open to latecomers for a moment before it settles'}
+                </T>
+              </View>
+            )}
+          </Card>
+        </FadeIn>
       )}
 
-      <Button title="Back to home" onPress={() => router.replace('/')} style={{ marginTop: 10 }} />
+      <Button title="Back to Focus" onPress={() => router.replace('/')} style={{ marginTop: space.md }} />
     </Screen>
   );
 }

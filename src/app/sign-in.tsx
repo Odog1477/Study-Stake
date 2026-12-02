@@ -1,19 +1,31 @@
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 
-import { Button, Card, Dim, Screen, colors, styles } from '@/components/ui';
+import { RoomScene } from '@/components/RoomScene';
+import { Button, FadeIn, Screen, T } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
+import { color, font, radius, space } from '@/theme/tokens';
 
 function explain(e: unknown) {
   const msg = (e as Error)?.message ?? String(e);
   if (/network request failed|fetch failed|failed to fetch/i.test(msg)) {
-    return (
-      `Couldn't reach the StudyStake server at ${process.env.EXPO_PUBLIC_SUPABASE_URL}.\n\n` +
-      'Check that Supabase is running on your computer and that your phone is on the same Wi-Fi.'
-    );
+    return "We couldn't reach Study Stake. Check your connection and try again.";
   }
+  if (/rate limit/i.test(msg)) return 'Too many attempts. Wait a few minutes and try again.';
   return msg;
 }
+
+const input = {
+  minHeight: 52,
+  paddingHorizontal: space.lg,
+  borderRadius: radius.md,
+  borderWidth: 1,
+  borderColor: color.border,
+  backgroundColor: color.surface,
+  color: color.text,
+  fontFamily: font.regular,
+  fontSize: 16,
+} as const;
 
 export default function SignIn() {
   const [mode, setMode] = useState<'sign-in' | 'sign-up'>('sign-in');
@@ -22,8 +34,8 @@ export default function SignIn() {
   const [busy, setBusy] = useState(false);
 
   async function submit() {
-    if (!email || password.length < 6) {
-      Alert.alert('Check your details', 'Enter an email and a password of at least 6 characters.');
+    if (!email.trim() || password.length < 6) {
+      Alert.alert('Check your details', 'Enter your email and a password of at least 6 characters.');
       return;
     }
     setBusy(true);
@@ -40,36 +52,31 @@ export default function SignIn() {
         }
       }
     } catch (e) {
-      Alert.alert('Could not continue', explain(e));
+      Alert.alert(mode === 'sign-in' ? "Couldn't sign in" : "Couldn't create account", explain(e));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen topBar={false}>
-        <View
-          style={{
-            backgroundImage: `linear-gradient(155deg, ${colors.accentSoft}, ${colors.surface})`,
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: 24,
-            padding: 24,
-            marginTop: 24,
-            gap: 6,
-          }}>
-          <Text style={{ fontSize: 34, fontWeight: '700', color: colors.text }}>
-            <Text style={{ color: colors.accent }}>● </Text>StudyStake
-          </Text>
-          <Dim>Stake coins on a focused study session. Finish clean and win a share of the pool.</Dim>
-        </View>
-
-        <Card style={{ gap: 12 }}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Screen edges={['top', 'left', 'right', 'bottom']} contentStyle={{ paddingTop: space.xl }}>
+        <FadeIn>
+          <View style={{ borderRadius: radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: color.border }}>
+            <RoomScene />
+          </View>
+        </FadeIn>
+        <FadeIn delay={100} style={{ gap: space.sm, marginTop: space.sm }}>
+          <T variant="hero">Study Stake</T>
+          <T variant="body" style={{ color: color.textSecondary }}>
+            Commit to your focus. Earn it back by staying with it.
+          </T>
+        </FadeIn>
+        <FadeIn delay={180} style={{ gap: space.md }}>
           <TextInput
-            style={styles.input}
+            style={input}
             placeholder="Email"
-            placeholderTextColor={colors.dim}
+            placeholderTextColor={color.textMuted}
             autoCapitalize="none"
             autoComplete="email"
             keyboardType="email-address"
@@ -77,22 +84,23 @@ export default function SignIn() {
             onChangeText={setEmail}
           />
           <TextInput
-            style={styles.input}
+            style={input}
             placeholder="Password"
-            placeholderTextColor={colors.dim}
+            placeholderTextColor={color.textMuted}
             secureTextEntry
             autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
             value={password}
             onChangeText={setPassword}
+            onSubmitEditing={submit}
           />
           <Button title={mode === 'sign-in' ? 'Sign in' : 'Create account'} onPress={submit} loading={busy} />
-        </Card>
-
-        <Pressable accessibilityRole="button" onPress={() => setMode(mode === 'sign-in' ? 'sign-up' : 'sign-in')}>
-          <Text style={{ color: colors.accent, textAlign: 'center', padding: 8, fontWeight: '600' }}>
-            {mode === 'sign-in' ? 'New here? Create an account' : 'Have an account? Sign in'}
-          </Text>
-        </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => setMode(mode === 'sign-in' ? 'sign-up' : 'sign-in')} style={{ padding: space.sm }}>
+            <T variant="caption" style={{ textAlign: 'center' }}>
+              {mode === 'sign-in' ? 'New to Study Stake? ' : 'Already have an account? '}
+              <T variant="caption" style={{ color: color.accent }}>{mode === 'sign-in' ? 'Create an account' : 'Sign in'}</T>
+            </T>
+          </Pressable>
+        </FadeIn>
       </Screen>
     </KeyboardAvoidingView>
   );
