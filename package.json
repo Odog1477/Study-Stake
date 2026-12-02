@@ -28,7 +28,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test:db": "supabase/tests/run_plain_postgres.sh"
+    "test:db": "supabase/tests-plain/run_plain_postgres.sh",
+    "test:permissions": "supabase test db"
   },
   "private": true
 }
