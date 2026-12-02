@@ -29,7 +29,8 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "test:db": "supabase/tests-plain/run_plain_postgres.sh",
-    "test:permissions": "supabase test db"
+    "test:permissions": "supabase test db",
+    "test:e2e": "node scripts/smoke-test.mjs"
   },
   "private": true
 }

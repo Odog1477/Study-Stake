@@ -1,43 +1,49 @@
-import { Redirect, router } from 'expo-router';
-import { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Text, View } from 'react-native';
 
-import { Banner, Button, Card, SectionTitle, Screen, colors, styles } from '@/components/ui';
-import { STAKE_OPTS, roomById, useGame } from '@/lib/game';
+import { Banner, Button, Card, Coin, Dim, SectionTitle, Screen, colors, styles } from '@/components/ui';
+import { useAccount } from '@/lib/account';
+import { supabase } from '@/lib/supabase';
+import type { StudySession } from '@/lib/types';
 
-const HOW = [
-  '🎯 Stake coins on finishing a focused session, phone-down, start to end.',
-  '✅ Finish clean → get your stake back plus a share of what others forfeited.',
-  '🚪 Leave early → you forfeit your stake, split among everyone who finished.',
-  '🚩 Flagged for cheating → full refund, no winnings, and a strike. 3 strikes pauses staked sessions.',
-];
-
-let launchChecked = false;
+function outcome(s: StudySession): { label: string; delta: number; color: string } {
+  if (s.status === 'success') {
+    return { label: 'Completed', delta: (s.payout ?? s.stake) - s.stake, color: colors.mint };
+  }
+  if (s.status === 'cheat') return { label: 'Flagged — refunded', delta: 0, color: colors.accent };
+  if (s.status === 'forfeit') return { label: 'Forfeited', delta: -s.stake, color: colors.coral };
+  return { label: 'In progress', delta: 0, color: colors.dim };
+}
 
 export default function Home() {
-  const { state } = useGame();
-  // Like the prototype: a paused account lands on the paused screen at launch (once).
-  const [launchPaused] = useState(() => {
-    const paused = !launchChecked && state.banned;
-    launchChecked = true;
-    return paused;
-  });
-  if (launchPaused) return <Redirect href="/paused" />;
+  const { wallet, catalog, activeSession } = useAccount();
+  const [recent, setRecent] = useState<StudySession[] | null>(null);
+  const roomName = (id: string) => catalog.find((c) => c.item_type === 'room' && c.item_id === id)?.name ?? id;
 
-  function start() {
-    if (state.banned) {
-      router.push('/paused');
-      return;
-    }
-    if (state.balance < STAKE_OPTS[0]) {
-      Alert.alert('', "Not enough coins to stake. Visit the shop's earlier sessions or lower your stake next time.");
-    }
-    router.push('/setup');
-  }
+  useFocusEffect(
+    useCallback(() => {
+      supabase
+        .from('sessions')
+        .select('*')
+        .neq('status', 'active')
+        .order('started_at', { ascending: false })
+        .limit(6)
+        .then(({ data }) => setRecent(data ?? []));
+      // Re-run when the balance changes so settled pool winnings show up.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [wallet?.balance]),
+  );
 
   return (
     <Screen>
-      <Banner warn>Playing locally on this device only — this device isn't signed in to sync.</Banner>
+
+      {wallet?.staked_paused && (
+        <Banner tone="coral">
+          Staked sessions are paused (3 strikes). Practice sessions still work, and you can appeal a flag from your
+          account page.
+        </Banner>
+      )}
 
       <View
         style={{
@@ -47,57 +53,60 @@ export default function Home() {
           borderRadius: 24,
           paddingVertical: 24,
           paddingHorizontal: 20,
-          marginBottom: 18,
+          marginBottom: 6,
         }}>
         <Text style={{ color: colors.dim, fontSize: 13, fontWeight: '600', marginBottom: 4 }}>Your balance</Text>
-        <Text style={{ fontSize: 38, fontWeight: '600', color: colors.text }}>
-          <Text style={{ color: colors.accent }}>●</Text> {state.balance}
-        </Text>
+        <Coin amount={` ${wallet?.balance ?? 0}`} style={{ fontSize: 38, fontWeight: '700', color: colors.text }} />
       </View>
 
-      <View style={styles.stack}>
-        <Button title="Start a study session" onPress={start} />
-        <Button title="Shop — outfits & rooms" variant="ghost" onPress={() => router.push('/shop')} />
-      </View>
+      {activeSession ? (
+        <Button title="Return to your session" onPress={() => router.push(`/session/${activeSession.id}`)} />
+      ) : (
+        <Button title="Start a study session" onPress={() => router.push('/setup')} />
+      )}
+      <Button title="Shop — outfits & rooms" variant="ghost" onPress={() => router.push('/shop')} />
 
       <SectionTitle>How it works</SectionTitle>
       <Card style={{ gap: 8 }}>
-        {HOW.map((line) => (
-          <Text key={line} style={{ color: colors.text, fontSize: 16, lineHeight: 23 }}>
-            {line}
-          </Text>
-        ))}
+        <Text style={{ color: colors.text }}>🎯 Stake coins on finishing a focused session, phone-down, start to end.</Text>
+        <Text style={{ color: colors.text }}>✅ Finish clean → get your stake back plus a share of what others forfeited.</Text>
+        <Text style={{ color: colors.text }}>🚪 Leave early → you forfeit your stake, split among everyone who finished.</Text>
+        <Text style={{ color: colors.text }}>
+          🚩 Flagged for cheating → full refund, no winnings, and a strike. 3 strikes pauses staked sessions.
+        </Text>
       </Card>
 
       <SectionTitle>Recent sessions</SectionTitle>
-      <View style={styles.stack}>
-        {state.history.length === 0 ? (
-          <Card>
-            <Text style={{ color: colors.dim, fontSize: 16 }}>No sessions yet — your first one shows up here.</Text>
+      {recent?.length === 0 && (
+        <Card>
+          <Dim>No sessions yet — your first one shows up here.</Dim>
+        </Card>
+      )}
+      {recent?.map((s) => {
+        const o = outcome(s);
+        return (
+          <Card key={s.id}>
+            <View style={styles.row}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontWeight: '600', color: colors.text }}>
+                  {s.duration_min} min · {roomName(s.room_id)}
+                </Text>
+                <Dim style={{ fontSize: 13 }}>{s.stake === 0 ? `Practice · ${o.label}` : o.label}</Dim>
+              </View>
+              <Text style={{ fontWeight: '700', color: o.color }}>
+                {o.delta >= 0 ? '+' : ''}
+                {o.delta}
+              </Text>
+            </View>
           </Card>
-        ) : (
-          state.history.slice(0, 6).map((h, i) => {
-            const color = h.type === 'success' ? colors.mint : h.type === 'cheat' ? colors.accent : colors.coral;
-            const label = h.type === 'success' ? 'Completed' : h.type === 'cheat' ? 'Flagged — refunded' : 'Forfeited';
-            return (
-              <Card key={i}>
-                <View style={styles.row}>
-                  <View>
-                    <Text style={{ fontWeight: '600', fontSize: 16, color: colors.text }}>
-                      {h.dur} min · {roomById(h.room).name}
-                    </Text>
-                    <Text style={{ color: colors.dim, fontSize: 13 }}>{label}</Text>
-                  </View>
-                  <Text style={{ fontWeight: '700', fontSize: 16, color }}>
-                    {h.delta >= 0 ? '+' : ''}
-                    {h.delta}
-                  </Text>
-                </View>
-              </Card>
-            );
-          })
-        )}
+        );
+      })}
+
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
+        <Button title="Full history" variant="ghost" onPress={() => router.push('/history')} style={{ flex: 1 }} />
+        <Button title="Account" variant="ghost" onPress={() => router.push('/profile')} style={{ flex: 1 }} />
       </View>
+      <Dim style={{ fontSize: 12, textAlign: 'center', marginTop: 8 }}>Coins only — no real money yet.</Dim>
     </Screen>
   );
 }

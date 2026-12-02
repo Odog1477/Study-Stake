@@ -1,93 +1,99 @@
 import { router } from 'expo-router';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, Text, View } from 'react-native';
 
-import { Button, Card, Chip, H2, SectionTitle, Screen, colors, styles } from '@/components/ui';
-import { DUR_OPTS, STAKE_OPTS, roomById, useGame } from '@/lib/game';
+import { Banner, Button, Card, Chips, Dim, SectionTitle, Screen, Title, colors } from '@/components/ui';
+import { ownedKey, useAccount } from '@/lib/account';
+import { errorMessage } from '@/lib/errors';
+import { supabase } from '@/lib/supabase';
+import type { StudySession } from '@/lib/types';
 
 export default function Setup() {
-  const { state, sel, setSel, startSession } = useGame();
+  const { wallet, config, catalog, owned, equipped, refresh } = useAccount();
+  const paused = !!wallet?.staked_paused;
+  const durations = config?.allowed_durations ?? [];
+  const stakes = paused ? [0] : [0, ...(config?.allowed_stakes ?? [])];
+  const rooms = catalog.filter((c) => c.item_type === 'room' && owned.has(ownedKey('room', c.item_id)));
 
-  function go() {
-    if (sel.stake > state.balance) {
-      Alert.alert('', 'That stake is more than your balance.');
+  const [dur, setDur] = useState<number | null>(null);
+  const [stake, setStake] = useState<number>(paused ? 0 : 25);
+  const [room, setRoom] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (dur === null && durations.length) setDur(durations.includes(25) ? 25 : durations[0]);
+  }, [durations, dur]);
+  useEffect(() => {
+    if (room === null && equipped) setRoom(equipped.room_id);
+  }, [equipped, room]);
+  useEffect(() => {
+    if (!stakes.includes(stake)) setStake(stakes[stakes.length > 1 ? 1 : 0]);
+  }, [stakes, stake]);
+
+  const tooPoor = stake > (wallet?.balance ?? 0);
+
+  async function start() {
+    if (!dur || !room) return;
+    setBusy(true);
+    const { data, error } = await supabase.rpc('start_session', { p_duration_min: dur, p_stake: stake, p_room_id: room });
+    setBusy(false);
+    if (error) {
+      Alert.alert('Could not start', errorMessage(error));
       return;
     }
-    startSession();
-    router.replace('/session');
+    await refresh();
+    router.replace(`/session/${(data as StudySession).id}`);
   }
-
-  const b = (n: number) => <Text style={{ fontWeight: '700' }}>●{n}</Text>;
 
   return (
     <Screen>
-      <H2 style={{ marginBottom: 4 }}>Set up your session</H2>
-      <Text style={{ color: colors.dim, fontSize: 16, marginBottom: 18 }}>
-        Pick a length and a stake. Both lock in once you start.
-      </Text>
+      <View>
+        <Title>Set up your session</Title>
+        <Dim>Pick a length and a stake. Both lock in once you start.</Dim>
+      </View>
+
+      {paused && <Banner tone="coral">Staked sessions are paused on this account. Practice is still open.</Banner>}
 
       <SectionTitle>Length</SectionTitle>
-      <View style={styles.chipRow}>
-        {DUR_OPTS.map((d) => (
-          <Chip key={d} label={`${d} min`} selected={sel.dur === d} onPress={() => setSel({ ...sel, dur: d })} />
-        ))}
-      </View>
+      <Chips options={durations} value={dur} onChange={setDur} label={(d) => `${d} min`} />
 
       <SectionTitle>Stake</SectionTitle>
-      <View style={styles.chipRow}>
-        {STAKE_OPTS.map((s) => (
-          <Chip key={s} label={`● ${s}`} selected={sel.stake === s} onPress={() => setSel({ ...sel, stake: s })} />
-        ))}
-      </View>
+      <Chips options={stakes} value={stake} onChange={setStake} label={(s) => (s === 0 ? 'Practice' : `● ${s}`)} />
 
       <SectionTitle>Room</SectionTitle>
-      <View style={styles.chipRow}>
-        {state.owned.room.map((rid) => (
-          <Chip key={rid} label={roomById(rid).name} selected={sel.room === rid} onPress={() => setSel({ ...sel, room: rid })} />
-        ))}
-      </View>
+      <Chips
+        options={rooms.map((r) => r.item_id)}
+        value={room}
+        onChange={setRoom}
+        label={(id) => rooms.find((r) => r.item_id === id)?.name ?? id}
+      />
 
-      <View style={[styles.row, { paddingVertical: 12 }]}>
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontWeight: '600', fontSize: 16, color: colors.text }}>Demo speed</Text>
-          <Text style={{ color: colors.dim, fontSize: 13 }}>Runs 10× faster so you can test the flow now</Text>
-        </View>
-        <Pressable
-          accessibilityRole="switch"
-          accessibilityState={{ checked: sel.demo }}
-          onPress={() => setSel({ ...sel, demo: !sel.demo })}
-          style={{
-            width: 44,
-            height: 26,
-            borderRadius: 999,
-            borderWidth: 1,
-            borderColor: colors.border,
-            backgroundColor: sel.demo ? colors.accentSoft : colors.surface2,
-          }}>
-          <View
-            style={{
-              position: 'absolute',
-              top: 2,
-              left: sel.demo ? 20 : 2,
-              width: 20,
-              height: 20,
-              borderRadius: 10,
-              backgroundColor: sel.demo ? colors.accent : colors.dim,
-            }}
-          />
-        </Pressable>
-      </View>
-
-      <Card style={{ marginVertical: 14 }}>
-        <Text style={{ color: colors.text, fontSize: 16, lineHeight: 23 }}>
-          If you finish: stake back + a share of what others forfeit.{'\n'}
-          If you leave early: you forfeit {b(sel.stake)}, split among everyone who finishes.{'\n'}
-          If you're flagged: full refund of {b(sel.stake)} + 1 strike.
-        </Text>
+      <Card style={{ marginVertical: 6 }}>
+        {stake === 0 ? (
+          <Text style={{ color: colors.text, lineHeight: 21 }}>
+            Practice session: nothing at stake, no winnings, and no strikes if you get flagged.
+          </Text>
+        ) : (
+          <Text style={{ color: colors.text, lineHeight: 21 }}>
+            If you finish: stake back + a share of what others forfeit.{'\n'}
+            If you leave early: you forfeit <Text style={{ fontWeight: '700' }}>●{stake}</Text>, split among everyone
+            who finishes.{'\n'}
+            If you're flagged: full refund of <Text style={{ fontWeight: '700' }}>●{stake}</Text> + 1 strike.
+          </Text>
+        )}
+        <Dim style={{ fontSize: 13 }}>Keep StudyStake open the whole time. Check-ins pop up at random.</Dim>
       </Card>
+      {tooPoor && <Banner tone="coral">That stake is more than your balance.</Banner>}
 
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Button title="Back" variant="ghost" onPress={() => router.back()} style={{ flex: 1, width: undefined }} />
-        <Button title="Lock in & start" onPress={go} style={{ flex: 1, width: undefined }} />
+        <Button title="Back" variant="ghost" onPress={() => router.back()} style={{ flex: 1 }} />
+        <Button
+          title="Lock in & start"
+          onPress={start}
+          loading={busy}
+          disabled={!dur || !room || tooPoor}
+          style={{ flex: 1 }}
+        />
       </View>
     </Screen>
   );
